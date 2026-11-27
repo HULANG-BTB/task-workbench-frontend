@@ -5,7 +5,7 @@ import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import { menuApi } from '@/api/menu'
 import { useAuthStore } from '@/stores/auth'
 import { isRegisteredView, viewGroups, viewLabel } from '@/views/entry'
-import type { MenuItem, MenuPayload } from '@/types/menu'
+import type { MenuItem, MenuPayload, PermissionOption } from '@/types/menu'
 
 const auth = useAuthStore()
 const canCreate = computed(() => auth.hasPermission('system:menu:create'))
@@ -19,6 +19,8 @@ const loading = ref(false)
 const rows = ref<MenuItem[]>([])
 const keyword = ref('')
 const options = ref<Array<{ id: string; label: string }>>([])
+const permissionOptions = ref<PermissionOption[]>([])
+const permissionKeyword = ref('')
 const dialogVisible = ref(false)
 const editingId = ref<string | null>(null)
 const saving = ref(false)
@@ -64,12 +66,37 @@ function onComponentChange(key: string): void {
   if (key && !form.path) form.path = `/${key}`
 }
 
+/** 权限点下拉：后端给的是平铺清单，这里按接口分组，并支持按 code / 说明 / 分组名搜索 */
+const permissionGroups = computed(() => {
+  const kw = permissionKeyword.value.trim().toLowerCase()
+  const groups: Array<{ label: string; items: PermissionOption[] }> = []
+  for (const item of permissionOptions.value) {
+    if (kw && !`${item.code} ${item.summary} ${item.group}`.toLowerCase().includes(kw)) continue
+    let group = groups.find((g) => g.label === item.group)
+    if (!group) {
+      group = { label: item.group, items: [] }
+      groups.push(group)
+    }
+    group.items.push(item)
+  }
+  return groups
+})
+
+function onPermissionFilter(query: string): void {
+  permissionKeyword.value = query
+}
+
+function onPermissionDropdown(visible: boolean): void {
+  if (!visible) permissionKeyword.value = ''
+}
+
 async function load(): Promise<void> {
   loading.value = true
   try {
-    const tree = await menuApi.tree()
+    const [tree, catalog] = await Promise.all([menuApi.tree(), menuApi.permissions()])
     rows.value = tree
     options.value = flatten(tree)
+    permissionOptions.value = catalog.items
   } finally {
     loading.value = false
   }
@@ -277,7 +304,41 @@ onMounted(load)
           </div>
         </el-form-item>
         <el-form-item label="权限点">
-          <el-input v-model="form.permission" placeholder="system:user:list" />
+          <el-select
+            v-model="form.permission"
+            filterable
+            allow-create
+            default-first-option
+            clearable
+            :fit-input-width="false"
+            :filter-method="onPermissionFilter"
+            placeholder="选择接口权限点，或输入新权限点后回车创建"
+            style="width: 100%"
+            @visible-change="onPermissionDropdown"
+          >
+            <el-option-group
+              v-for="group in permissionGroups"
+              :key="group.label"
+              :label="group.label"
+            >
+              <el-option
+                v-for="item in group.items"
+                :key="item.code"
+                :label="item.code"
+                :value="item.code"
+              >
+                <span class="opt-row">
+                  <span class="mono opt-code">{{ item.code }}</span>
+                  <span v-if="item.source === 'menu'" class="option-badge">未关联接口</span>
+                  <span class="opt-desc">{{ item.summary }}</span>
+                </span>
+              </el-option>
+            </el-option-group>
+          </el-select>
+          <div class="form-hint">
+            选项由后端扫描全部接口的 <span class="mono">require_permissions</span> 自动生成
+            （{{ permissionOptions.length }} 个），可同时按权限点、说明或接口名搜索；列表里没有时直接输入后回车即可新建。
+          </div>
         </el-form-item>
         <el-form-item label="图标">
           <el-input v-model="form.icon" />
@@ -297,6 +358,26 @@ onMounted(load)
 <style scoped>
 .total-hint { color: var(--tw-ink-soft); font-size: 11px; }
 .option-key { float: right; margin-left: 16px; color: var(--tw-ink-soft); font-size: 11px; }
+.opt-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+.opt-code { flex: 0 0 auto; }
+.opt-desc {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tw-ink-soft);
+  font-size: 11px;
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.option-badge {
+  margin-left: 8px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(184, 115, 10, 0.12);
+  color: #b8730a;
+  font-size: 10px;
+}
 .form-hint { margin-top: 6px; font-size: 11px; line-height: 1.6; color: var(--tw-ink-soft); }
 .cell-warn { color: #b8730a; }
 .cell-tag { margin-left: 6px; }

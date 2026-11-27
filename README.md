@@ -24,9 +24,9 @@ npm run build      # tsc 检查 + 生产构建
 
 ## 新增页面（后端三步走的第 3 步）
 
-前提：后端已完成菜单种子与数据迁移（见后端 README 的「新增业务模块」）。在「菜单管理」新增或编辑菜单时，**前端组件从下拉框选择**（选项来自 `src/views/entry.ts`），不用手填组件路径；选中后会自动带出路由路径，可再改。
+前提：后端已完成菜单种子与数据迁移（见后端 README 的「新增业务模块」）。在「菜单管理」新增或编辑菜单时，**前端组件**和**权限点**都从下拉框选择，不用手填：组件选项来自 `src/views/entry.ts`，权限点选项来自后端对所有接口的自动扫描。选中组件后会自动带出路由路径，可再改。
 
-动态路由会自动匹配 `src/views/<component>.vue` 或 `src/views/<component>/index.vue`，**不需要改 `router/`**；组件缺失时落到 `views/error/placeholder.vue` 占位页。
+动态路由只从 `entry.ts` 解析组件，**不需要改 `router/`**：页面没登记 → 菜单打开是占位页；菜单没配 → 访问不到（走 404）。
 
 ### 1. 建页面文件并登记到 `entry.ts`
 
@@ -91,6 +91,8 @@ export const contractApi = {
 - `#footer`：分页
 
 ### 4. 接权限
+
+页面里的权限点必须与后端 `require_permissions(...)` 的字符串**逐字一致**。配菜单时不用手打：菜单管理页的「权限点」下拉来自 `GET /api/v1/menus/permissions`（后端遍历所有接口的权限依赖自动收集），按权限点、接口说明或模块名都能搜；纯前端控制、没有对应接口的权限点，直接在下拉里输入新值回车创建。
 
 ```ts
 const auth = useAuthStore()
@@ -201,6 +203,7 @@ onMounted(() => { void load() })
 ## 页面约定（新增模块必须遵守）
 
 - **新增页面必须在 `src/views/entry.ts` 注册**（key + label + group），否则菜单关联不到组件，页面会落到占位页；菜单管理页组件下拉框也只列出已登记的页面。
+- **权限点字符串与后端接口逐字对齐**：`hasPermission('system:user:resetPwd')` 必须和 `require_permissions("system:user:resetPwd")` 一致（大小写敏感）。配菜单时用下拉选，不要手打。
 - **不要写 `page-head` / `page-header` 页头**（标题 + 说明 + 右上角按钮）。标题已在面包屑/菜单里，全局样式也没有这类 class。
 - **toolbar 固定两行**：第一行搜索/筛选/查询/`TOTAL`，第二行操作按钮。新增按钮放第二行，不得放页头。
 - **页面根节点统一 `<div class="page">`**，不要自己写 `overflow: auto` 或固定高度——高度链路是 `html/body/#app → .layout → .main → .main-inner → .page → 布局组件`，打断后会失去撑满效果。
