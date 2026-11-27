@@ -1,20 +1,13 @@
 import type { Router, RouteRecordRaw } from 'vue-router'
 import type { MenuNode } from '@/types/auth'
 import { isNavHidden, resolveMenuPath } from '@/utils/menu'
+import { resolveView } from '@/views/entry'
 
-/** 后端菜单的 component 字段与 views 目录一一对应，如 system/user → views/system/user.vue */
-const viewModules = import.meta.glob('../views/**/*.vue')
+/** 页面组件统一在 src/views/entry.ts 登记，菜单 component 字段取值必须是其中的 key */
 const placeholderView = () => import('@/views/error/placeholder.vue')
 
 const removeHandles = new Map<string, () => void>()
 let currentFingerprint = ''
-
-function resolveView(component?: string | null) {
-  if (!component) return null
-  const key = component.trim().replace(/^\/+/, '').replace(/\.vue$/, '')
-  if (!key) return null
-  return viewModules[`../views/${key}.vue`] ?? viewModules[`../views/${key}/index.vue`] ?? null
-}
 
 /** 静态路由已覆盖的路径不再动态注册，避免覆盖已有页面。 */
 function hasStaticRoute(router: Router, path: string): boolean {

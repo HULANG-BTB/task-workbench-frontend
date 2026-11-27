@@ -24,15 +24,27 @@ npm run build      # tsc 检查 + 生产构建
 
 ## 新增页面（后端三步走的第 3 步）
 
-前提：后端已完成菜单种子与数据迁移（见后端 README 的「新增业务模块」）。菜单节点的 `component` 字段就是这里的文件路径。
+前提：后端已完成菜单种子与数据迁移（见后端 README 的「新增业务模块」）。在「菜单管理」新增或编辑菜单时，**前端组件从下拉框选择**（选项来自 `src/views/entry.ts`），不用手填组件路径；选中后会自动带出路由路径，可再改。
 
 动态路由会自动匹配 `src/views/<component>.vue` 或 `src/views/<component>/index.vue`，**不需要改 `router/`**；组件缺失时落到 `views/error/placeholder.vue` 占位页。
 
-### 1. 建页面文件
+### 1. 建页面文件并登记到 `entry.ts`
 
-菜单里 `component: "contract/list"` → 建 `src/views/contract/list.vue`。
+菜单的 `component` 字段取值 = `src/views/entry.ts` 里登记的 `key`：
 
-> 动态路由只按**后端返回的菜单**注册，所以页面文件建好但菜单还没配时会访问不到（走兜底重定向）。调试期可先在「菜单管理」里加一条临时菜单，或在 `router/index.ts` 临时加静态路由，菜单配好后删掉即可。
+```ts
+// src/views/entry.ts
+{
+  key: 'contract/list',           // 菜单 component 字段存这个值
+  label: '合同列表',               // 菜单管理页下拉框与列表里显示的名称
+  group: '合同管理',               // 下拉框分组名
+  loader: () => import('./contract/list.vue'),
+}
+```
+
+`key` 与文件路径解耦（如 `system/user` 对应 `views/user/index.vue`），`label` / `group` 只用于展示。`entry.ts` 同时提供 `resolveView`（路由用）、`viewGroups`（下拉框用）、`isRegisteredView` / `viewLabel`（菜单列表用）。
+
+> 动态路由只从 `entry.ts` 取组件：页面文件建好但没登记 → 菜单打开是占位页；菜单没配 → 访问不到（走兜底重定向）。调试期可先在「菜单管理」加一条临时菜单。
 
 ### 2. 补接口封装与类型
 
@@ -188,6 +200,7 @@ onMounted(() => { void load() })
 
 ## 页面约定（新增模块必须遵守）
 
+- **新增页面必须在 `src/views/entry.ts` 注册**（key + label + group），否则菜单关联不到组件，页面会落到占位页；菜单管理页组件下拉框也只列出已登记的页面。
 - **不要写 `page-head` / `page-header` 页头**（标题 + 说明 + 右上角按钮）。标题已在面包屑/菜单里，全局样式也没有这类 class。
 - **toolbar 固定两行**：第一行搜索/筛选/查询/`TOTAL`，第二行操作按钮。新增按钮放第二行，不得放页头。
 - **页面根节点统一 `<div class="page">`**，不要自己写 `overflow: auto` 或固定高度——高度链路是 `html/body/#app → .layout → .main → .main-inner → .page → 布局组件`，打断后会失去撑满效果。
@@ -216,5 +229,5 @@ src/
 ├── layouts/   主布局（侧边菜单 + 顶栏 + 内容区）
 ├── components/ TreeTableLayout / PagePanel / DeptTree / SideMenuItem
 ├── utils/     菜单路径解析、图标映射、令牌存取
-└── views/     页面（目录名与菜单 component 字段一致）
+└── views/     页面；entry.ts 是页面组件登记表（菜单 component 的取值来源）
 ```

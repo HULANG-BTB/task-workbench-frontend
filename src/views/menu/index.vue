@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import { menuApi } from '@/api/menu'
 import { useAuthStore } from '@/stores/auth'
+import { isRegisteredView, viewGroups, viewLabel } from '@/views/entry'
 import type { MenuItem, MenuPayload } from '@/types/menu'
 
 const auth = useAuthStore()
@@ -52,6 +53,17 @@ const filteredRows = computed<MenuItem[]>(() => {
   return filter(rows.value)
 })
 
+/** 历史菜单可能关联了尚未登记的组件：下拉框补一条，避免编辑时回显成空 */
+const unregisteredComponent = computed(() => {
+  const key = form.component?.trim()
+  return key && !isRegisteredView(key) ? key : ''
+})
+
+/** 选择组件后按 key 预填路由路径（已填则不覆盖） */
+function onComponentChange(key: string): void {
+  if (key && !form.path) form.path = `/${key}`
+}
+
 async function load(): Promise<void> {
   loading.value = true
   try {
@@ -93,6 +105,10 @@ async function save(): Promise<void> {
     ElMessage.warning('请填写菜单名称')
     return
   }
+  if (form.type === 'menu' && !form.component?.trim()) {
+    ElMessage.warning('请选择前端组件')
+    return
+  }
   saving.value = true
   try {
     const payload: MenuPayload = {
@@ -100,7 +116,7 @@ async function save(): Promise<void> {
       parent_id: form.parent_id || null,
       type: form.type,
       path: form.path || undefined,
-      component: form.component || undefined,
+      component: form.type === 'menu' ? form.component?.trim() || null : null,
       icon: form.icon || undefined,
       permission: form.permission || undefined,
       sort: form.sort ?? 0,
@@ -170,8 +186,26 @@ onMounted(load)
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="path" label="路径" min-width="170">
+        <el-table-column label="路径" min-width="160">
           <template #default="{ row }"><span class="mono">{{ row.path || '—' }}</span></template>
+        </el-table-column>
+        <el-table-column label="前端组件" min-width="180">
+          <template #default="{ row }">
+            <template v-if="row.component">
+              <span :class="{ 'cell-warn': !isRegisteredView(row.component) }">
+                {{ viewLabel(row.component) || row.component }}
+              </span>
+              <el-tag
+                v-if="!isRegisteredView(row.component)"
+                size="small"
+                type="warning"
+                class="cell-tag"
+              >
+                未登记
+              </el-tag>
+            </template>
+            <span v-else>—</span>
+          </template>
         </el-table-column>
         <el-table-column label="权限点" min-width="170">
           <template #default="{ row }"><span class="mono">{{ row.permission || '—' }}</span></template>
@@ -211,6 +245,37 @@ onMounted(load)
         <el-form-item label="路由路径">
           <el-input v-model="form.path" placeholder="/system/user" />
         </el-form-item>
+        <el-form-item v-if="form.type === 'menu'" label="前端组件">
+          <el-select
+            v-model="form.component"
+            filterable
+            clearable
+            placeholder="选择已登记的页面组件"
+            style="width: 100%"
+            @change="onComponentChange"
+          >
+            <el-option-group v-for="group in viewGroups" :key="group.label" :label="group.label">
+              <el-option
+                v-for="item in group.entries"
+                :key="item.key"
+                :label="item.label"
+                :value="item.key"
+              >
+                <span>{{ item.label }}</span>
+                <span class="option-key mono">{{ item.key }}</span>
+              </el-option>
+            </el-option-group>
+            <el-option-group v-if="unregisteredComponent" label="未登记组件">
+              <el-option
+                :label="`${unregisteredComponent}（未登记）`"
+                :value="unregisteredComponent"
+              />
+            </el-option-group>
+          </el-select>
+          <div class="form-hint">
+            选项来自 <span class="mono">src/views/entry.ts</span>；未登记的组件会落到占位页。
+          </div>
+        </el-form-item>
         <el-form-item label="权限点">
           <el-input v-model="form.permission" placeholder="system:user:list" />
         </el-form-item>
@@ -231,4 +296,8 @@ onMounted(load)
 
 <style scoped>
 .total-hint { color: var(--tw-ink-soft); font-size: 11px; }
+.option-key { float: right; margin-left: 16px; color: var(--tw-ink-soft); font-size: 11px; }
+.form-hint { margin-top: 6px; font-size: 11px; line-height: 1.6; color: var(--tw-ink-soft); }
+.cell-warn { color: #b8730a; }
+.cell-tag { margin-left: 6px; }
 </style>

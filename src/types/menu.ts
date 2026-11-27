@@ -7,7 +7,7 @@ export interface MenuPayload {
   parent_id?: string | null
   type: 'directory' | 'menu' | 'button'
   path?: string
-  component?: string
+  component?: string | null
   icon?: string
   permission?: string
   sort?: number
