@@ -13,6 +13,7 @@ const emit = defineEmits<{
 
 interface TreeNode extends DeptItem {
   label: string
+  children?: TreeNode[]
 }
 
 interface TreeStoreNode {
@@ -40,7 +41,15 @@ function label(node: DeptItem): string {
   return `${node.name} (${count})`
 }
 
-const nodes = computed<TreeNode[]>(() => tree.value.map((n) => ({ ...n, label: label(n) })))
+function toTreeNodes(items: DeptItem[]): TreeNode[] {
+  return items.map((item) => ({
+    ...item,
+    label: label(item),
+    children: item.children?.length ? toTreeNodes(item.children) : [],
+  }))
+}
+
+const nodes = computed<TreeNode[]>(() => toTreeNodes(tree.value))
 
 function branchKeys(items: DeptItem[]): string[] {
   return items.flatMap((item) =>
