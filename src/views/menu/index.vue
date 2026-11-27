@@ -90,6 +90,13 @@ function onPermissionDropdown(visible: boolean): void {
   if (!visible) permissionKeyword.value = ''
 }
 
+/** 历史菜单的权限点可能不在接口清单里（页面级权限点），补一条确保编辑时不丢值 */
+const stalePermission = computed(() => {
+  const code = form.permission?.trim()
+  if (!code) return ''
+  return permissionOptions.value.some((item) => item.code === code) ? '' : code
+})
+
 async function load(): Promise<void> {
   loading.value = true
   try {
@@ -329,15 +336,17 @@ onMounted(load)
               >
                 <span class="opt-row">
                   <span class="mono opt-code">{{ item.code }}</span>
-                  <span v-if="item.source === 'menu'" class="option-badge">未关联接口</span>
                   <span class="opt-desc">{{ item.summary }}</span>
                 </span>
               </el-option>
             </el-option-group>
+            <el-option-group v-if="stalePermission && !permissionKeyword" label="当前值（接口未声明）">
+              <el-option :label="stalePermission" :value="stalePermission" />
+            </el-option-group>
           </el-select>
           <div class="form-hint">
-            选项由后端扫描全部接口的 <span class="mono">require_permissions</span> 自动生成
-            （{{ permissionOptions.length }} 个），可同时按权限点、说明或接口名搜索；列表里没有时直接输入后回车即可新建。
+            选项由后端扫描代码中所有接口的 <span class="mono">require_permissions</span> 生成
+            （{{ permissionOptions.length }} 个），可同时按权限点、说明或模块名搜索；列表里没有时直接输入后回车即可新建。
           </div>
         </el-form-item>
         <el-form-item label="图标">
@@ -369,14 +378,6 @@ onMounted(load)
   text-align: right;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.option-badge {
-  margin-left: 8px;
-  padding: 0 5px;
-  border-radius: 3px;
-  background: rgba(184, 115, 10, 0.12);
-  color: #b8730a;
-  font-size: 10px;
 }
 .form-hint { margin-top: 6px; font-size: 11px; line-height: 1.6; color: var(--tw-ink-soft); }
 .cell-warn { color: #b8730a; }
