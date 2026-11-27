@@ -1,12 +1,21 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import DeptTree from '@/components/DeptTree.vue'
 import { deptApi, positionApi } from '@/api/org'
+import { useAuthStore } from '@/stores/auth'
 import type { DeptItem, PositionItem, PositionPayload } from '@/types/org'
 
 interface TreeNode { value: string; label: string; children?: TreeNode[] }
+
+const auth = useAuthStore()
+const canCreate = computed(() => auth.hasPermission('system:position:create'))
+const canUpdate = computed(() => auth.hasPermission('system:position:update'))
+const canDelete = computed(() => auth.hasPermission('system:position:delete'))
+const canRowAction = computed(() =>
+  auth.hasAnyPermission('system:position:update', 'system:position:delete'),
+)
 
 const loading = ref(false)
 const rows = ref<PositionItem[]>([])
@@ -121,8 +130,8 @@ onMounted(() => {
         <div class="toolbar-spacer" />
         <span class="mono total-hint">TOTAL {{ rows.length }}</span>
       </template>
-      <template #toolbar>
-        <el-button type="primary" :disabled="!selectedDeptId" @click="openCreate">新增岗位</el-button>
+      <template v-if="canCreate" #toolbar>
+        <el-button type="primary" @click="openCreate">新增岗位</el-button>
       </template>
 
       <template #table="{ height }">
@@ -144,14 +153,14 @@ onMounted(() => {
               {{ row.status === 'active' ? '启用' : '停用' }}
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="160" fixed="right">
+          <el-table-column v-if="canRowAction" label="操作" width="160" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="remove(row)">删除</el-button>
+              <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button v-if="canDelete" link type="danger" @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
           <template #empty>
-            <el-empty :description="selectedDeptId ? '该部门暂无岗位，点击右上角新增' : '请先在左侧选择部门'" />
+            <el-empty :description="selectedDeptId ? '该部门暂无岗位' : '请先在左侧选择部门'" />
           </template>
         </el-table>
       </template>

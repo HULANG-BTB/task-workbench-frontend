@@ -1,9 +1,18 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import { tenantApi } from '@/api/tenant'
+import { useAuthStore } from '@/stores/auth'
 import type { Tenant, TenantPayload } from '@/types/tenant'
+
+const auth = useAuthStore()
+// 平台侧未定义独立的编辑权限点，编辑复用开通租户权限
+const canCreate = computed(() => auth.hasPermission('platform:tenant:create'))
+const canToggle = computed(() => auth.hasPermission('platform:tenant:toggle'))
+const canRowAction = computed(() =>
+  auth.hasAnyPermission('platform:tenant:create', 'platform:tenant:toggle'),
+)
 
 const loading = ref(false)
 const rows = ref<Tenant[]>([])
@@ -98,7 +107,7 @@ async function toggle(row: Tenant): Promise<void> {
         <div class="toolbar-spacer" />
         <span class="mono total-hint">TOTAL {{ total }}</span>
       </template>
-      <template #toolbar>
+      <template v-if="canCreate" #toolbar>
         <el-button type="primary" @click="openCreate">开通租户</el-button>
       </template>
 
@@ -118,10 +127,10 @@ async function toggle(row: Tenant): Promise<void> {
         <el-table-column label="ID" min-width="200">
           <template #default="{ row }"><span class="mono muted">{{ row.id }}</span></template>
         </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
+        <el-table-column v-if="canRowAction" label="操作" width="180" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link :type="row.status === 'active' ? 'danger' : 'success'" @click="toggle(row)">
+            <el-button v-if="canCreate" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button v-if="canToggle" link :type="row.status === 'active' ? 'danger' : 'success'" @click="toggle(row)">
               {{ row.status === 'active' ? '停用' : '启用' }}
             </el-button>
           </template>

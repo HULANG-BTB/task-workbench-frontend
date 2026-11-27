@@ -4,8 +4,17 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import { deptApi } from '@/api/org'
 import { userApi } from '@/api/user'
+import { useAuthStore } from '@/stores/auth'
 import type { DeptItem, DeptPayload } from '@/types/org'
 import type { UserItem } from '@/types/user'
+
+const auth = useAuthStore()
+const canCreate = computed(() => auth.hasPermission('system:dept:create'))
+const canUpdate = computed(() => auth.hasPermission('system:dept:update'))
+const canDelete = computed(() => auth.hasPermission('system:dept:delete'))
+const canRowAction = computed(() =>
+  auth.hasAnyPermission('system:dept:create', 'system:dept:update', 'system:dept:delete'),
+)
 
 interface TreeNode {
   value: string
@@ -159,7 +168,7 @@ onMounted(() => {
         <div class="toolbar-spacer" />
         <span class="mono total-hint">TOTAL {{ totalCount }}</span>
       </template>
-      <template #toolbar>
+      <template v-if="canCreate" #toolbar>
         <el-button type="primary" @click="openCreate()">新增部门</el-button>
       </template>
 
@@ -191,11 +200,11 @@ onMounted(() => {
             {{ row.status === 'active' ? '启用' : '停用' }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column v-if="canRowAction" label="操作" width="200" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openCreate(row.id)">新增下级</el-button>
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
+            <el-button v-if="canCreate" link type="primary" @click="openCreate(row.id)">新增下级</el-button>
+            <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button v-if="canDelete" link type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
         <template #empty>

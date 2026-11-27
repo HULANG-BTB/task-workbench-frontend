@@ -1,16 +1,25 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import DeptTree from '@/components/DeptTree.vue'
 import { userApi } from '@/api/user'
 import { roleApi } from '@/api/role'
 import { deptApi, positionApi } from '@/api/org'
+import { useAuthStore } from '@/stores/auth'
 import type { DeptItem, PositionOption } from '@/types/org'
 import type { RoleOption } from '@/types/role'
 import type { UserItem, UserPayload } from '@/types/user'
 
 interface TreeNode { value: string; label: string; children?: TreeNode[] }
+
+const auth = useAuthStore()
+const canCreate = computed(() => auth.hasPermission('system:user:create'))
+const canUpdate = computed(() => auth.hasPermission('system:user:update'))
+const canResetPwd = computed(() => auth.hasPermission('system:user:resetPwd'))
+const canRowAction = computed(() =>
+  auth.hasAnyPermission('system:user:update', 'system:user:resetPwd'),
+)
 
 const loading = ref(false)
 const rows = ref<UserItem[]>([])
@@ -210,7 +219,7 @@ async function quickToggle(row: UserItem): Promise<void> {
         <div class="toolbar-spacer" />
         <span class="mono total-hint">TOTAL {{ total }}</span>
       </template>
-      <template #toolbar>
+      <template v-if="canCreate" #toolbar>
         <el-button type="primary" @click="openCreate">新增用户</el-button>
       </template>
 
@@ -243,11 +252,11 @@ async function quickToggle(row: UserItem): Promise<void> {
               {{ row.status === 'active' ? '启用' : '禁用' }}
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="220" fixed="right">
+          <el-table-column v-if="canRowAction" label="操作" width="220" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-              <el-button link type="primary" @click="resetPassword(row)">重置密码</el-button>
-              <el-button link :type="row.status === 'active' ? 'danger' : 'success'" @click="quickToggle(row)">
+              <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button v-if="canResetPwd" link type="primary" @click="resetPassword(row)">重置密码</el-button>
+              <el-button v-if="canUpdate" link :type="row.status === 'active' ? 'danger' : 'success'" @click="quickToggle(row)">
                 {{ row.status === 'active' ? '禁用' : '启用' }}
               </el-button>
             </template>

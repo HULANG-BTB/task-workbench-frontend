@@ -1,11 +1,20 @@
 <script setup lang="ts">
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import { roleApi } from '@/api/role'
 import { menuApi } from '@/api/menu'
+import { useAuthStore } from '@/stores/auth'
 import type { MenuItem } from '@/types/menu'
 import type { RoleItem, RolePayload } from '@/types/role'
+
+const auth = useAuthStore()
+const canCreate = computed(() => auth.hasPermission('system:role:create'))
+const canGrant = computed(() => auth.hasPermission('system:role:grant'))
+const canDelete = computed(() => auth.hasPermission('system:role:delete'))
+const canRowAction = computed(() =>
+  auth.hasAnyPermission('system:role:create', 'system:role:grant', 'system:role:delete'),
+)
 
 interface TreeApi {
   getCheckedKeys: (leafOnly?: boolean) => Array<string | number>
@@ -154,7 +163,7 @@ onMounted(async () => {
         <div class="toolbar-spacer" />
         <span class="mono total-hint">TOTAL {{ total }}</span>
       </template>
-      <template #toolbar>
+      <template v-if="canCreate" #toolbar>
         <el-button type="primary" @click="openCreate">新增角色</el-button>
       </template>
 
@@ -176,11 +185,11 @@ onMounted(async () => {
           </template>
         </el-table-column>
         <el-table-column prop="description" label="说明" min-width="180" show-overflow-tooltip />
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column v-if="canRowAction" label="操作" width="200" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">授权</el-button>
-            <el-button link type="primary" @click="copyRole(row)">复制</el-button>
-            <el-button link type="danger" :disabled="row.is_builtin" @click="removeRole(row)">删除</el-button>
+            <el-button v-if="canGrant" link type="primary" @click="openEdit(row)">授权</el-button>
+            <el-button v-if="canCreate" link type="primary" @click="copyRole(row)">复制</el-button>
+            <el-button v-if="canDelete && !row.is_builtin" link type="danger" @click="removeRole(row)">删除</el-button>
           </template>
         </el-table-column>
         </el-table>

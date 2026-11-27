@@ -44,6 +44,11 @@ export const useAuthStore = defineStore('auth', {
       return this.userInfo?.permissions.includes(permission) ?? false
     },
 
+    hasAnyPermission(...permissions: string[]): boolean {
+      if (this.isPlatformAdmin) return true
+      return permissions.some((p) => this.userInfo?.permissions.includes(p) ?? false)
+    },
+
     async logout(): Promise<void> {
       try {
         await authApi.logout(this.token, this.refreshToken)

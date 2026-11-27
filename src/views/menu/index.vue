@@ -3,7 +3,16 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import { menuApi } from '@/api/menu'
+import { useAuthStore } from '@/stores/auth'
 import type { MenuItem, MenuPayload } from '@/types/menu'
+
+const auth = useAuthStore()
+const canCreate = computed(() => auth.hasPermission('system:menu:create'))
+const canUpdate = computed(() => auth.hasPermission('system:menu:update'))
+const canDelete = computed(() => auth.hasPermission('system:menu:delete'))
+const canRowAction = computed(() =>
+  auth.hasAnyPermission('system:menu:create', 'system:menu:update', 'system:menu:delete'),
+)
 
 const loading = ref(false)
 const rows = ref<MenuItem[]>([])
@@ -139,7 +148,7 @@ onMounted(load)
         <div class="toolbar-spacer" />
         <span class="mono total-hint">TOTAL {{ countMenus(filteredRows) }}</span>
       </template>
-      <template #toolbar>
+      <template v-if="canCreate" #toolbar>
         <el-button type="primary" @click="openCreate()">新增顶级菜单</el-button>
       </template>
 
@@ -171,11 +180,11 @@ onMounted(load)
         <el-table-column label="状态" width="90">
           <template #default="{ row }">{{ row.status === 'active' ? '启用' : '停用' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column v-if="canRowAction" label="操作" width="200" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="row.type !== 'button'" link type="primary" @click="openCreate(row.id)">新增子项</el-button>
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
+            <el-button v-if="canCreate && row.type !== 'button'" link type="primary" @click="openCreate(row.id)">新增子项</el-button>
+            <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button v-if="canDelete" link type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
         </el-table>
