@@ -38,6 +38,18 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '菜单管理', permission: 'system:menu:list' },
       },
       {
+        path: 'system/dept',
+        name: 'DeptManage',
+        component: () => import('@/views/dept/index.vue'),
+        meta: { title: '部门管理', permission: 'system:dept:list' },
+      },
+      {
+        path: 'system/position',
+        name: 'PositionManage',
+        component: () => import('@/views/position/index.vue'),
+        meta: { title: '岗位管理', permission: 'system:position:list' },
+      },
+      {
         path: 'platform/tenant',
         name: 'TenantManage',
         component: () => import('@/views/tenant/index.vue'),

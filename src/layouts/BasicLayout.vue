@@ -3,8 +3,8 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import {
-  ArrowDown, DataBoard, Expand, Fold, Key, Menu as MenuIcon,
-  OfficeBuilding, User,
+  ArrowDown, Connection, DataBoard, Expand, Fold, Key, Menu as MenuIcon,
+  OfficeBuilding, Postcard, User,
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -19,6 +19,8 @@ const navItems = [
   { path: '/system/user', title: '用户管理', icon: User, permission: 'system:user:list' },
   { path: '/system/role', title: '角色管理', icon: Key, permission: 'system:role:list' },
   { path: '/system/menu', title: '菜单管理', icon: MenuIcon, permission: 'system:menu:list' },
+  { path: '/system/dept', title: '部门管理', icon: Connection, permission: 'system:dept:list' },
+  { path: '/system/position', title: '岗位管理', icon: Postcard, permission: 'system:position:list' },
 ]
 
 const visibleNav = computed(() => navItems.filter((item) => auth.hasPermission(item.permission)))
