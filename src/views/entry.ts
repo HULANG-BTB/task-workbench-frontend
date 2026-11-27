@@ -62,6 +62,18 @@ export const viewEntries: ViewEntry[] = [
     loader: () => import('./position/index.vue'),
   },
   {
+    key: 'system/operation-log',
+    label: '操作日志',
+    group: '系统管理',
+    loader: () => import('./operation-log/index.vue'),
+  },
+  {
+    key: 'system/access-log',
+    label: '访问日志',
+    group: '系统管理',
+    loader: () => import('./access-log/index.vue'),
+  },
+  {
     key: 'platform/tenant',
     label: '租户管理',
     group: '平台管理',
