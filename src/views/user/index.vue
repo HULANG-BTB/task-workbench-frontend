@@ -1,23 +1,39 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import DeptTree from '@/components/DeptTree.vue'
 import { userApi } from '@/api/user'
 import { roleApi } from '@/api/role'
+import { deptApi, positionApi } from '@/api/org'
+import type { DeptItem, PositionOption } from '@/types/org'
 import type { RoleOption } from '@/types/role'
 import type { UserItem, UserPayload } from '@/types/user'
+
+interface TreeNode { value: string; label: string; children?: TreeNode[] }
 
 const loading = ref(false)
 const rows = ref<UserItem[]>([])
 const total = ref(0)
 const roleOptions = ref<RoleOption[]>([])
-const query = reactive({ page: 1, size: 20, keyword: '', status: '', dept_id: '' })
+const positionOptions = ref<PositionOption[]>([])
+const deptTree = ref<TreeNode[]>([])
+const selectedDeptId = ref<string | null>(null)
+const query = reactive({ page: 1, size: 20, keyword: '', status: '' })
 const dialogVisible = ref(false)
 const editingId = ref<string | null>(null)
 const saving = ref(false)
 const form = reactive<UserPayload>({
   username: '', password: '', real_name: '', phone: '', email: '',
-  status: 'active', role_ids: [],
+  status: 'active', dept_id: null, position_id: null, role_ids: [],
 })
+
+function toTreeNodes(items: DeptItem[]): TreeNode[] {
+  return items.map((n) => ({
+    value: n.id,
+    label: n.name,
+    children: n.children?.length ? toTreeNodes(n.children) : undefined,
+  }))
+}
 
 async function load(): Promise<void> {
   loading.value = true
@@ -27,7 +43,7 @@ async function load(): Promise<void> {
       size: query.size,
       keyword: query.keyword || undefined,
       status: query.status || undefined,
-      dept_id: query.dept_id || undefined,
+      dept_id: selectedDeptId.value ?? undefined,
     })
     rows.value = data.items
     total.value = data.total
@@ -40,13 +56,38 @@ async function loadRoles(): Promise<void> {
   roleOptions.value = await roleApi.options()
 }
 
-onMounted(() => { void loadRoles() })
+async function loadPositions(): Promise<void> {
+  positionOptions.value = await positionApi.options()
+}
+
+function onDeptChange(): void {
+  query.page = 1
+  void load()
+}
+
+watch(() => form.dept_id, (deptId) => {
+  void positionApi.options(deptId ?? undefined).then((options) => {
+    positionOptions.value = options
+    if (form.position_id && !options.some((p) => p.id === form.position_id)) {
+      form.position_id = null
+    }
+  })
+})
+
+onMounted(() => {
+  void loadRoles()
+  void loadPositions()
+  void deptApi.tree().then((tree) => { deptTree.value = toTreeNodes(tree) })
+})
 
 function openCreate(): void {
   editingId.value = null
   Object.assign(form, {
     username: '', password: '', real_name: '', phone: '', email: '',
-    status: 'active', role_ids: [],
+    status: 'active', dept_id: selectedDeptId.value, position_id: null, role_ids: [],
+  })
+  void positionApi.options(selectedDeptId.value ?? undefined).then((options) => {
+    positionOptions.value = options
   })
   dialogVisible.value = true
 }
@@ -58,7 +99,12 @@ function openEdit(row: UserItem): void {
     phone: row.phone ?? '',
     email: row.email ?? '',
     status: row.status,
+    dept_id: row.dept_id,
+    position_id: row.position_id,
     role_ids: [...row.role_ids],
+  })
+  void positionApi.options(row.dept_id ?? undefined).then((options) => {
+    positionOptions.value = options
   })
   dialogVisible.value = true
 }
@@ -80,6 +126,8 @@ async function save(): Promise<void> {
         phone: form.phone || undefined,
         email: form.email || undefined,
         status: form.status,
+        dept_id: form.dept_id,
+        position_id: form.position_id,
         role_ids: form.role_ids,
       })
     } else {
@@ -89,11 +137,14 @@ async function save(): Promise<void> {
         real_name: form.real_name,
         phone: form.phone || undefined,
         email: form.email || undefined,
+        dept_id: form.dept_id,
+        position_id: form.position_id,
         role_ids: form.role_ids,
       })
     }
     ElMessage.success('保存成功')
     dialogVisible.value = false
+    query.page = 1
     await load()
   } finally {
     saving.value = false
@@ -137,80 +188,91 @@ async function quickToggle(row: UserItem): Promise<void> {
 </script>
 
 <template>
-  <div>
-    <div class="page-header">
+  <div class="page">
+    <div class="page-head">
       <div>
-        <h1 class="page-title">用户管理</h1>
-        <p class="page-desc">账号租户内唯一；列表姓名与手机号脱敏展示</p>
+        <h2>用户管理</h2>
+        <p class="sub">用户归属部门；列表姓名与手机号脱敏展示</p>
       </div>
       <el-button type="primary" @click="openCreate">新增用户</el-button>
     </div>
 
-    <div class="panel" style="padding: 16px">
-      <div class="toolbar">
-        <el-input
-          v-model="query.keyword"
-          placeholder="搜索账号 / 姓名 / 手机号"
-          clearable
-          style="width: 240px"
-          @keyup.enter="query.page = 1; load()"
-        />
-        <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-          <el-option label="启用" value="active" />
-          <el-option label="禁用" value="disabled" />
-        </el-select>
-        <el-button @click="query.page = 1; load()">查询</el-button>
-        <div class="toolbar-spacer" />
-        <span class="mono total-hint">TOTAL {{ total }}</span>
-      </div>
+    <div class="split-panel">
+      <aside class="tree-side">
+        <DeptTree v-model="selectedDeptId" count-type="user" @update:model-value="onDeptChange" />
+      </aside>
+      <section class="list-side">
+        <div class="toolbar">
+          <el-input
+            v-model="query.keyword"
+            placeholder="搜索账号 / 姓名 / 手机号"
+            clearable
+            style="width: 240px"
+            @keyup.enter="query.page = 1; load()"
+          />
+          <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
+            <el-option label="启用" value="active" />
+            <el-option label="禁用" value="disabled" />
+          </el-select>
+          <el-button @click="query.page = 1; load()">查询</el-button>
+          <div class="toolbar-spacer" />
+          <span class="mono total-hint">TOTAL {{ total }}</span>
+        </div>
 
-      <el-table :data="rows" v-loading="loading" border stripe>
-        <el-table-column prop="username" label="账号" min-width="130">
-          <template #default="{ row }"><span class="mono">{{ row.username }}</span></template>
-        </el-table-column>
-        <el-table-column prop="real_name" label="姓名" min-width="100" />
-        <el-table-column prop="phone" label="手机号" min-width="130" />
-        <el-table-column label="角色" min-width="180">
-          <template #default="{ row }">
-            <el-tag v-for="name in row.role_names" :key="name" size="small" style="margin-right: 4px">
-              {{ name }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="数据范围" width="110">
-          <template #default="{ row }"><span class="mono">{{ row.data_scope }}</span></template>
-        </el-table-column>
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }">
-            <span :class="['status-dot', row.status]" />
-            {{ row.status === 'active' ? '启用' : '禁用' }}
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="primary" @click="resetPassword(row)">重置密码</el-button>
-            <el-button link :type="row.status === 'active' ? 'danger' : 'success'" @click="quickToggle(row)">
-              {{ row.status === 'active' ? '禁用' : '启用' }}
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+        <el-table :data="rows" v-loading="loading" border stripe>
+          <el-table-column prop="username" label="账号" min-width="130">
+            <template #default="{ row }"><span class="mono">{{ row.username }}</span></template>
+          </el-table-column>
+          <el-table-column prop="real_name" label="姓名" min-width="100" />
+          <el-table-column label="部门" min-width="120">
+            <template #default="{ row }">{{ row.dept_name || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="岗位" min-width="120">
+            <template #default="{ row }">{{ row.position_name || '—' }}</template>
+          </el-table-column>
+          <el-table-column prop="phone" label="手机号" min-width="130" />
+          <el-table-column label="角色" min-width="180">
+            <template #default="{ row }">
+              <el-tag v-for="name in row.role_names" :key="name" size="small" style="margin-right: 4px">
+                {{ name }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="数据范围" width="110">
+            <template #default="{ row }"><span class="mono">{{ row.data_scope }}</span></template>
+          </el-table-column>
+          <el-table-column label="状态" width="90">
+            <template #default="{ row }">
+              <span :class="['status-dot', row.status]" />
+              {{ row.status === 'active' ? '启用' : '禁用' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="220" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="primary" @click="resetPassword(row)">重置密码</el-button>
+              <el-button link :type="row.status === 'active' ? 'danger' : 'success'" @click="quickToggle(row)">
+                {{ row.status === 'active' ? '禁用' : '启用' }}
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
 
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="query.page"
-          v-model:page-size="query.size"
-          :total="total"
-          layout="prev, pager, next, sizes"
-          :page-sizes="[10, 20, 50]"
-          @current-change="load"
-          @size-change="query.page = 1; load()"
-        />
-      </div>
+        <div class="pagination">
+          <el-pagination
+            v-model:current-page="query.page"
+            v-model:page-size="query.size"
+            :total="total"
+            layout="prev, pager, next, sizes"
+            :page-sizes="[10, 20, 50]"
+            @current-change="load"
+            @size-change="query.page = 1; load()"
+          />
+        </div>
+      </section>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑用户' : '新增用户'" width="520px">
+    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑用户' : '新增用户'" width="540px">
       <el-form label-position="top">
         <el-form-item v-if="!editingId" label="登录账号">
           <el-input v-model="form.username" maxlength="64" />
@@ -220,6 +282,26 @@ async function quickToggle(row: UserItem): Promise<void> {
         </el-form-item>
         <el-form-item label="姓名">
           <el-input v-model="form.real_name" maxlength="100" />
+        </el-form-item>
+        <el-form-item label="所属部门">
+          <el-tree-select
+            v-model="form.dept_id"
+            :data="deptTree"
+            check-strictly
+            clearable
+            placeholder="请选择部门"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="岗位">
+          <el-select v-model="form.position_id" clearable placeholder="按所属部门筛选" style="width: 100%">
+            <el-option
+              v-for="position in positionOptions"
+              :key="position.id"
+              :label="`${position.name}${position.code ? ' · ' + position.code : ''}`"
+              :value="position.id"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="手机号">
           <el-input v-model="form.phone" maxlength="20" />
@@ -253,6 +335,9 @@ async function quickToggle(row: UserItem): Promise<void> {
 </template>
 
 <style scoped>
+.split-panel { display: flex; gap: 0; background: #fff; border: 1px solid var(--tw-line); border-radius: 6px; min-height: 560px; }
+.tree-side { width: 220px; flex-shrink: 0; padding: 14px; }
+.list-side { flex: 1; min-width: 0; padding: 14px; }
 .status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; }
 .status-dot.active { background: #2c7a52; }
 .status-dot.disabled { background: #c8422e; }

@@ -18,10 +18,14 @@ export const deptApi = {
 }
 
 export const positionApi = {
-  list: (keyword?: string): Promise<PositionItem[]> =>
-    api.get<PositionItem[]>('/positions', keyword ? { keyword } : undefined),
+  list: (keyword?: string, deptId?: string): Promise<PositionItem[]> =>
+    api.get<PositionItem[]>('/positions', {
+      ...(keyword ? { keyword } : {}),
+      ...(deptId ? { dept_id: deptId } : {}),
+    }),
 
-  options: (): Promise<PositionOption[]> => api.get<PositionOption[]>('/positions/options'),
+  options: (deptId?: string): Promise<PositionOption[]> =>
+    api.get<PositionOption[]>('/positions/options', deptId ? { dept_id: deptId } : undefined),
 
   create: (data: PositionPayload): Promise<PositionItem> =>
     api.post<PositionItem>('/positions', data),

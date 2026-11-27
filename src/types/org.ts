@@ -8,6 +8,7 @@ export interface DeptItem {
   sort: number
   status: string
   user_count: number
+  position_count: number
   created_at: string
   children?: DeptItem[]
 }
@@ -29,8 +30,10 @@ export interface DeptOption {
 export interface PositionItem {
   id: string
   tenant_id: string
+  dept_id: string | null
   name: string
   code: string | null
+  dept_name: string | null
   sort: number
   status: string
   user_count: number
@@ -39,6 +42,7 @@ export interface PositionItem {
 
 export interface PositionPayload {
   name: string
+  dept_id?: string | null
   code?: string | null
   sort?: number
   status?: string
@@ -48,4 +52,5 @@ export interface PositionOption {
   id: string
   name: string
   code: string | null
+  dept_id: string | null
 }
