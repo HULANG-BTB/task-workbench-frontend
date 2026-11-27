@@ -85,6 +85,7 @@ watch(() => form.dept_id, (deptId) => {
 })
 
 onMounted(() => {
+  void load()
   void loadRoles()
   void loadPositions()
   void deptApi.tree().then((tree) => { deptTree.value = toTreeNodes(tree) })

@@ -61,6 +61,13 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/tenant/index.vue'),
         meta: { title: '租户管理', permission: 'platform:tenant:list' },
       },
+      {
+        // 兜底放在布局内：整页刷新直达动态路由时，守卫注册完路由后再重新解析一次
+        path: ':pathMatch(.*)*',
+        name: 'NotFound',
+        component: () => import('@/views/error/404.vue'),
+        meta: { title: '页面不存在', fallback: true },
+      },
     ],
   },
   {
@@ -68,10 +75,6 @@ const routes: RouteRecordRaw[] = [
     name: 'Forbidden',
     component: () => import('@/views/error/403.vue'),
     meta: { public: true, title: '无权限' },
-  },
-  {
-    path: '/:pathMatch(.*)*',
-    redirect: '/dashboard/index',
   },
 ]
 
@@ -105,10 +108,10 @@ router.beforeEach(async (to) => {
 
   // 侧边菜单与路由都由后端菜单驱动：菜单变化时重建动态路由
   const added = syncMenuRoutes(router, auth.menus)
-  const hitFallback = to.matched.some((record) => record.path === '/:pathMatch(.*)*')
-  if (hitFallback && added > 0) {
-    // 当前导航命中了兜底路由，注册后重新解析一次
-    return { path: to.fullPath, replace: true }
+  // 命中兜底页：刚注册完动态路由就重新解析一次（支持整页刷新直达新模块）；仍无匹配则回工作台
+  if (to.matched.some((record) => record.meta.fallback === true)) {
+    if (added > 0) return { path: to.fullPath, replace: true }
+    return { path: '/dashboard/index', replace: true }
   }
 
   const permission = to.meta.permission as string | undefined
