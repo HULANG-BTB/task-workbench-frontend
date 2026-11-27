@@ -35,7 +35,12 @@ function filterTree(items: DeptItem[], keyword: string): DeptItem[] {
   }, [])
 }
 
-const filteredRows = computed(() => filterTree(rows.value, filterText.value.trim()))
+function countAll(items: DeptItem[]): number {
+  return items.reduce((sum, item) => sum + 1 + countAll(item.children ?? []), 0)
+}
+
+const filteredRows = computed<DeptItem[]>(() => filterTree(rows.value, filterText.value.trim()))
+const totalCount = computed(() => countAll(rows.value))
 
 function toTreeNodes(items: DeptItem[]): TreeNode[] {
   return items.map((item) => ({
@@ -141,18 +146,18 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page">
-    <div class="card">
+  <div>
+    <div class="panel" style="padding: 16px">
       <div class="toolbar">
         <div class="toolbar-row">
           <el-input
             v-model="filterText"
-            placeholder="筛选部门名称"
+            placeholder="搜索部门名称"
             clearable
             style="width: 240px"
           />
           <div class="toolbar-spacer" />
-          <span class="mono total-hint">TOTAL {{ rows.length }}</span>
+          <span class="mono total-hint">TOTAL {{ totalCount }}</span>
         </div>
         <div class="toolbar-row">
           <el-button type="primary" @click="openCreate()">新增部门</el-button>
@@ -164,19 +169,19 @@ onMounted(() => {
         v-loading="loading"
         row-key="id"
         border
+        stripe
         :tree-props="{ children: 'children' }"
         default-expand-all
       >
         <el-table-column prop="name" label="部门名称" min-width="220" />
         <el-table-column label="负责人" min-width="120">
-          <template #default="{ row }">
-            {{ row.leader_name || '—' }}
-          </template>
+          <template #default="{ row }">{{ row.leader_name || '—' }}</template>
         </el-table-column>
         <el-table-column label="启用用户" width="100" align="right">
-          <template #default="{ row }">
-            <span class="mono">{{ row.user_count }}</span>
-          </template>
+          <template #default="{ row }"><span class="mono">{{ row.user_count }}</span></template>
+        </el-table-column>
+        <el-table-column label="岗位数" width="90" align="right">
+          <template #default="{ row }"><span class="mono">{{ row.position_count }}</span></template>
         </el-table-column>
         <el-table-column prop="sort" label="排序" width="80" align="right" />
         <el-table-column label="状态" width="90">
@@ -192,6 +197,9 @@ onMounted(() => {
             <el-button link type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <el-empty description="暂无部门" />
+        </template>
       </el-table>
     </div>
 
