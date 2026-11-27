@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import PagePanel from '@/components/PagePanel.vue'
 import DeptTree from '@/components/DeptTree.vue'
 import { deptApi, positionApi } from '@/api/org'
 import type { DeptItem, PositionItem, PositionPayload } from '@/types/org'
@@ -104,11 +105,11 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <div class="split-panel">
-      <aside class="tree-side">
+    <PagePanel>
+      <template #aside>
         <DeptTree v-model="selectedDeptId" @update:model-value="onDeptChange" />
-      </aside>
-      <section class="list-side">
+      </template>
+      <template #toolbar>
         <div class="toolbar">
           <div class="toolbar-row">
             <el-input
@@ -126,8 +127,9 @@ onMounted(() => {
             <el-button type="primary" :disabled="!selectedDeptId" @click="openCreate">新增岗位</el-button>
           </div>
         </div>
+      </template>
 
-        <el-table :data="rows" v-loading="loading" border stripe>
+      <el-table :data="rows" v-loading="loading" border stripe height="100%">
           <el-table-column prop="name" label="岗位名称" min-width="160" />
           <el-table-column label="岗位编码" min-width="140">
             <template #default="{ row }"><span class="mono">{{ row.code || '—' }}</span></template>
@@ -155,8 +157,7 @@ onMounted(() => {
             <el-empty :description="selectedDeptId ? '该部门暂无岗位，点击右上角新增' : '请先在左侧选择部门'" />
           </template>
         </el-table>
-      </section>
-    </div>
+    </PagePanel>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑岗位' : '新增岗位'" width="460px">
       <el-form label-position="top">
@@ -188,9 +189,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.split-panel { display: flex; gap: 0; background: #fff; border: 1px solid var(--tw-line); border-radius: 6px; min-height: 460px; }
-.tree-side { width: 220px; flex-shrink: 0; padding: 14px; }
-.list-side { flex: 1; min-width: 0; padding: 14px; }
 .status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; }
 .status-dot.active { background: #2c7a52; }
 .status-dot.disabled { background: #c8422e; }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import PagePanel from '@/components/PagePanel.vue'
 import { roleApi } from '@/api/role'
 import { menuApi } from '@/api/menu'
 import type { MenuItem } from '@/types/menu'
@@ -135,31 +136,33 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div>
-    <div class="panel" style="padding: 16px">
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <el-input
-            v-model="query.keyword"
-            placeholder="搜索角色名称 / 编码"
-            clearable
-            style="width: 240px"
-            @keyup.enter="query.page = 1; load()"
-          />
-          <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-            <el-option label="启用" value="active" />
-            <el-option label="禁用" value="disabled" />
-          </el-select>
-          <el-button @click="query.page = 1; load()">查询</el-button>
-          <div class="toolbar-spacer" />
-          <span class="mono total-hint">TOTAL {{ total }}</span>
+  <div class="page">
+    <PagePanel>
+      <template #toolbar>
+        <div class="toolbar">
+          <div class="toolbar-row">
+            <el-input
+              v-model="query.keyword"
+              placeholder="搜索角色名称 / 编码"
+              clearable
+              style="width: 240px"
+              @keyup.enter="query.page = 1; load()"
+            />
+            <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
+              <el-option label="启用" value="active" />
+              <el-option label="禁用" value="disabled" />
+            </el-select>
+            <el-button @click="query.page = 1; load()">查询</el-button>
+            <div class="toolbar-spacer" />
+            <span class="mono total-hint">TOTAL {{ total }}</span>
+          </div>
+          <div class="toolbar-row">
+            <el-button type="primary" @click="openCreate">新增角色</el-button>
+          </div>
         </div>
-        <div class="toolbar-row">
-          <el-button type="primary" @click="openCreate">新增角色</el-button>
-        </div>
-      </div>
+      </template>
 
-      <el-table :data="rows" v-loading="loading" border stripe>
+      <el-table :data="rows" v-loading="loading" border stripe height="100%">
         <el-table-column prop="name" label="角色名称" min-width="140" />
         <el-table-column prop="code" label="编码" min-width="140">
           <template #default="{ row }"><span class="mono">{{ row.code }}</span></template>
@@ -185,18 +188,20 @@ onMounted(async () => {
         </el-table-column>
       </el-table>
 
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="query.page"
-          v-model:page-size="query.size"
-          :total="total"
-          layout="prev, pager, next, sizes"
-          :page-sizes="[10, 20, 50]"
-          @current-change="load"
-          @size-change="query.page = 1; load()"
-        />
-      </div>
-    </div>
+      <template #footer>
+        <div class="pagination">
+          <el-pagination
+            v-model:current-page="query.page"
+            v-model:page-size="query.size"
+            :total="total"
+            layout="prev, pager, next, sizes"
+            :page-sizes="[10, 20, 50]"
+            @current-change="load"
+            @size-change="query.page = 1; load()"
+          />
+        </div>
+      </template>
+    </PagePanel>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? `编辑角色 · ${form.name}` : '新增角色'" width="560px">
       <el-form label-position="top">

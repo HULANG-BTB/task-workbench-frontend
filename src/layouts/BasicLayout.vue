@@ -94,7 +94,9 @@ async function handleLogout(): Promise<void> {
         </div>
       </el-header>
       <el-main class="main">
-        <router-view />
+        <div class="main-inner">
+          <router-view />
+        </div>
       </el-main>
     </el-container>
   </el-container>
@@ -153,5 +155,17 @@ async function handleLogout(): Promise<void> {
   background: #eef3f8; padding: 3px 8px;
 }
 .user-trigger { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; }
-.main { padding: 22px; overflow: auto; }
+.main {
+  padding: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.main-inner {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+}
 </style>

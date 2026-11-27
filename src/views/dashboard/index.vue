@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import PagePanel from '@/components/PagePanel.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -21,42 +22,47 @@ const shortcuts = [
 </script>
 
 <template>
-  <div>
-    <div class="identity-strip panel">
-      <div><span class="k">租户</span><span class="v">{{ auth.userInfo?.tenant_name || '—' }}</span></div>
-      <div><span class="k">账号</span><span class="v mono">{{ auth.userInfo?.username || '—' }}</span></div>
-      <div><span class="k">角色</span><span class="v">{{ (auth.userInfo?.roles || []).join(' / ') || '—' }}</span></div>
-      <div><span class="k">数据范围</span><span class="v mono">{{ auth.userInfo?.data_scope || '—' }}</span></div>
-      <div><span class="k">权限点</span><span class="v mono">{{ auth.userInfo?.permissions.length || 0 }}</span></div>
-    </div>
+  <div class="page">
+    <PagePanel>
+      <div class="dashboard-body">
+        <div class="identity-strip">
+          <div><span class="k">租户</span><span class="v">{{ auth.userInfo?.tenant_name || '—' }}</span></div>
+          <div><span class="k">账号</span><span class="v mono">{{ auth.userInfo?.username || '—' }}</span></div>
+          <div><span class="k">角色</span><span class="v">{{ (auth.userInfo?.roles || []).join(' / ') || '—' }}</span></div>
+          <div><span class="k">数据范围</span><span class="v mono">{{ auth.userInfo?.data_scope || '—' }}</span></div>
+          <div><span class="k">权限点</span><span class="v mono">{{ auth.userInfo?.permissions.length || 0 }}</span></div>
+        </div>
 
-    <div class="metric-grid">
-      <div v-for="metric in metrics" :key="metric.label" class="stat-card">
-        <div class="stat-label">{{ metric.label }}</div>
-        <div class="stat-value mono">{{ metric.value }}</div>
-        <div class="metric-note">{{ metric.note }}</div>
+        <div class="metric-grid">
+          <div v-for="metric in metrics" :key="metric.label" class="stat-card">
+            <div class="stat-label">{{ metric.label }}</div>
+            <div class="stat-value mono">{{ metric.value }}</div>
+            <div class="metric-note">{{ metric.note }}</div>
+          </div>
+        </div>
+
+        <h2 class="section-title">管理入口</h2>
+        <div class="shortcut-grid">
+          <button
+            v-for="item in shortcuts.filter((s) => auth.hasPermission(s.permission))"
+            :key="item.path"
+            class="shortcut"
+            type="button"
+            @click="router.push(item.path)"
+          >
+            <span class="shortcut-title">{{ item.title }}</span>
+            <span class="shortcut-desc">{{ item.desc }}</span>
+            <span class="shortcut-arrow mono">→</span>
+          </button>
+        </div>
       </div>
-    </div>
-
-    <h2 class="section-title">管理入口</h2>
-    <div class="shortcut-grid">
-      <button
-        v-for="item in shortcuts.filter((s) => auth.hasPermission(s.permission))"
-        :key="item.path"
-        class="shortcut panel"
-        type="button"
-        @click="router.push(item.path)"
-      >
-        <span class="shortcut-title">{{ item.title }}</span>
-        <span class="shortcut-desc">{{ item.desc }}</span>
-        <span class="shortcut-arrow mono">→</span>
-      </button>
-    </div>
+    </PagePanel>
   </div>
 </template>
 
 <style scoped>
-.identity-strip { display: flex; flex-wrap: wrap; margin-bottom: 18px; }
+.dashboard-body { flex: 1; min-height: 0; overflow: auto; padding-right: 2px; }
+.identity-strip { display: flex; flex-wrap: wrap; margin-bottom: 18px; border: 1px solid var(--tw-line); }
 .identity-strip > div { padding: 16px 22px; border-right: 1px solid var(--tw-line); }
 .identity-strip > div:last-child { border-right: none; }
 .identity-strip .k { display: block; font-size: 11px; color: var(--tw-ink-soft); margin-bottom: 6px; }
@@ -67,7 +73,8 @@ const shortcuts = [
 .shortcut-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .shortcut {
   position: relative; text-align: left; padding: 18px 20px; cursor: pointer;
-  background: #fff; transition: border-color 0.15s;
+  background: #fff; border: 1px solid var(--tw-line); border-radius: 6px;
+  transition: border-color 0.15s;
 }
 .shortcut:hover { border-color: var(--tw-accent); }
 .shortcut-title { display: block; font-size: 14px; font-weight: 600; }

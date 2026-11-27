@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import PagePanel from '@/components/PagePanel.vue'
 import { menuApi } from '@/api/menu'
 import type { MenuItem, MenuPayload } from '@/types/menu'
 
@@ -126,28 +127,31 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <div class="panel" style="padding: 16px">
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <el-input
-            v-model="keyword"
-            placeholder="搜索菜单名称 / 权限点"
-            clearable
-            style="width: 240px"
-          />
-          <div class="toolbar-spacer" />
-          <span class="mono total-hint">TOTAL {{ countMenus(filteredRows) }}</span>
+  <div class="page">
+    <PagePanel>
+      <template #toolbar>
+        <div class="toolbar">
+          <div class="toolbar-row">
+            <el-input
+              v-model="keyword"
+              placeholder="搜索菜单名称 / 权限点"
+              clearable
+              style="width: 240px"
+            />
+            <div class="toolbar-spacer" />
+            <span class="mono total-hint">TOTAL {{ countMenus(filteredRows) }}</span>
+          </div>
+          <div class="toolbar-row">
+            <el-button type="primary" @click="openCreate()">新增顶级菜单</el-button>
+          </div>
         </div>
-        <div class="toolbar-row">
-          <el-button type="primary" @click="openCreate()">新增顶级菜单</el-button>
-        </div>
-      </div>
+      </template>
 
       <el-table
         :data="filteredRows"
         v-loading="loading"
         border
+        height="100%"
         row-key="id"
         :tree-props="{ children: 'children' }"
         default-expand-all
@@ -178,7 +182,7 @@ onMounted(load)
           </template>
         </el-table-column>
       </el-table>
-    </div>
+    </PagePanel>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑菜单' : '新增菜单'" width="540px">
       <el-form label-position="top">

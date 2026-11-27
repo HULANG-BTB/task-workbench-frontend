@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import PagePanel from '@/components/PagePanel.vue'
 import DeptTree from '@/components/DeptTree.vue'
 import { userApi } from '@/api/user'
 import { roleApi } from '@/api/role'
@@ -189,11 +190,11 @@ async function quickToggle(row: UserItem): Promise<void> {
 
 <template>
   <div class="page">
-    <div class="split-panel">
-      <aside class="tree-side">
+    <PagePanel>
+      <template #aside>
         <DeptTree v-model="selectedDeptId" @update:model-value="onDeptChange" />
-      </aside>
-      <section class="list-side">
+      </template>
+      <template #toolbar>
         <div class="toolbar">
           <div class="toolbar-row">
             <el-input
@@ -215,8 +216,9 @@ async function quickToggle(row: UserItem): Promise<void> {
             <el-button type="primary" @click="openCreate">新增用户</el-button>
           </div>
         </div>
+      </template>
 
-        <el-table :data="rows" v-loading="loading" border stripe>
+      <el-table :data="rows" v-loading="loading" border stripe height="100%">
           <el-table-column prop="username" label="账号" min-width="130">
             <template #default="{ row }"><span class="mono">{{ row.username }}</span></template>
           </el-table-column>
@@ -255,19 +257,20 @@ async function quickToggle(row: UserItem): Promise<void> {
           </el-table-column>
         </el-table>
 
-        <div class="pagination">
-          <el-pagination
-            v-model:current-page="query.page"
-            v-model:page-size="query.size"
-            :total="total"
-            layout="prev, pager, next, sizes"
-            :page-sizes="[10, 20, 50]"
-            @current-change="load"
-            @size-change="query.page = 1; load()"
-          />
-        </div>
-      </section>
-    </div>
+        <template #footer>
+          <div class="pagination">
+            <el-pagination
+              v-model:current-page="query.page"
+              v-model:page-size="query.size"
+              :total="total"
+              layout="prev, pager, next, sizes"
+              :page-sizes="[10, 20, 50]"
+              @current-change="load"
+              @size-change="query.page = 1; load()"
+            />
+          </div>
+        </template>
+    </PagePanel>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑用户' : '新增用户'" width="540px">
       <el-form label-position="top">
@@ -332,9 +335,6 @@ async function quickToggle(row: UserItem): Promise<void> {
 </template>
 
 <style scoped>
-.split-panel { display: flex; gap: 0; background: #fff; border: 1px solid var(--tw-line); border-radius: 6px; min-height: 560px; }
-.tree-side { width: 220px; flex-shrink: 0; padding: 14px; }
-.list-side { flex: 1; min-width: 0; padding: 14px; }
 .status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; }
 .status-dot.active { background: #2c7a52; }
 .status-dot.disabled { background: #c8422e; }

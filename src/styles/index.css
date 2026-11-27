@@ -40,6 +40,17 @@ body {
   border-radius: 6px;
 }
 
+/* 页面根容器：撑满右侧可视区域，内部用 flex 纵向排布 */
+.page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  width: 100%;
+}
+
 .stat-card {
   padding: 18px 20px;
   background: #fff;
