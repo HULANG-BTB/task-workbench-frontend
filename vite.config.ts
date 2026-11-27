@@ -22,4 +22,17 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // 图标库按名称全量映射（后端菜单可配置任意图标），单独拆包避免主 chunk 过大
+        manualChunks(id: string) {
+          if (id.includes('@element-plus/icons-vue')) return 'el-icons'
+          if (id.includes('element-plus')) return 'element-plus'
+          if (id.includes('node_modules')) return 'vendor'
+          return undefined
+        },
+      },
+    },
+  },
 })

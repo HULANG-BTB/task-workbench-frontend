@@ -1,30 +1,47 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import {
-  ArrowDown, Connection, DataBoard, Expand, Fold, Key, Menu as MenuIcon,
-  OfficeBuilding, Postcard, User,
-} from '@element-plus/icons-vue'
+import { ArrowDown, Expand, Fold } from '@element-plus/icons-vue'
+import SideMenuItem from '@/components/SideMenuItem.vue'
 import { useAuthStore } from '@/stores/auth'
+import { locateMenu } from '@/utils/menu'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
+const menuRef = ref<{ open: (index: string) => void } | null>(null)
 
-const navItems = [
-  { path: '/dashboard', title: '工作台', icon: DataBoard, permission: 'dashboard:view' },
-  { path: '/platform/tenant', title: '租户管理', icon: OfficeBuilding, permission: 'platform:tenant:list' },
-  { path: '/system/user', title: '用户管理', icon: User, permission: 'system:user:list' },
-  { path: '/system/role', title: '角色管理', icon: Key, permission: 'system:role:list' },
-  { path: '/system/menu', title: '菜单管理', icon: MenuIcon, permission: 'system:menu:list' },
-  { path: '/system/dept', title: '部门管理', icon: Connection, permission: 'system:dept:list' },
-  { path: '/system/position', title: '岗位管理', icon: Postcard, permission: 'system:position:list' },
-]
-
-const visibleNav = computed(() => navItems.filter((item) => auth.hasPermission(item.permission)))
+/** 侧边导航完全由后端菜单（/auth/menus）驱动，递归渲染任意层级 */
+const navMenus = computed(() => auth.menus)
+const located = computed(() => locateMenu(auth.menus, route.path))
+const activeIndex = computed(() => located.value?.activeIndex ?? route.path)
+const openKeys = computed(() => located.value?.openKeys ?? [])
 const currentTitle = computed(() => (route.meta.title as string | undefined) ?? '工作台')
+
+// 切换路由时展开其祖先目录，保证三级、四级菜单也能定位到当前页
+watch(
+  openKeys,
+  (keys) => {
+    if (collapsed.value || !keys.length) return
+    nextTick(() => {
+      keys.forEach((key) => {
+        try {
+          menuRef.value?.open(key)
+        } catch {
+          // 子菜单尚未注册时忽略，下次渲染会由 default-openeds 生效
+        }
+      })
+    })
+  },
+  { immediate: true },
+)
+
+function handleSelect(index: string): void {
+  if (!index.startsWith('/')) return
+  if (index !== route.path) router.push(index)
+}
 
 async function handleLogout(): Promise<void> {
   try {
@@ -49,16 +66,15 @@ async function handleLogout(): Promise<void> {
         <span v-if="!collapsed" class="brand-text">任务工作台</span>
       </div>
       <el-menu
-        :default-active="route.path"
+        ref="menuRef"
+        :default-active="activeIndex"
+        :default-openeds="openKeys"
         :collapse="collapsed"
         :collapse-transition="false"
-        router
         class="nav-menu"
+        @select="handleSelect"
       >
-        <el-menu-item v-for="item in visibleNav" :key="item.path" :index="item.path">
-          <el-icon><component :is="item.icon" /></el-icon>
-          <template #title>{{ item.title }}</template>
-        </el-menu-item>
+        <SideMenuItem v-for="item in navMenus" :key="item.id" :item="item" />
       </el-menu>
       <div v-if="!collapsed" class="aside-foot mono">v1.0.0 · SYSTEM FRAMEWORK</div>
     </el-aside>
@@ -130,9 +146,26 @@ async function handleLogout(): Promise<void> {
   letter-spacing: 0.02em;
 }
 .brand-text { color: #f3f6f9; font-size: 15px; font-weight: 600; letter-spacing: 0.04em; }
-.nav-menu { flex: 1; border: none; background: transparent; }
-.nav-menu :deep(.el-menu-item) { color: #a8b5c4; }
-.nav-menu :deep(.el-menu-item.is-active) { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.nav-menu {
+  flex: 1;
+  border: none;
+  background: transparent;
+  overflow-y: auto;
+  overflow-x: hidden;
+  --el-menu-bg-color: transparent;
+  --el-menu-hover-bg-color: rgba(255, 255, 255, 0.06);
+  --el-menu-text-color: #a8b5c4;
+  --el-menu-active-color: #ffffff;
+}
+.nav-menu :deep(.el-menu-item),
+.nav-menu :deep(.el-sub-menu__title) { color: #a8b5c4; }
+.nav-menu :deep(.el-menu-item.is-active) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border-left: 2px solid #c8422e;
+}
+.nav-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) { color: #fff; }
+.nav-menu :deep(.el-menu--inline) { background: rgba(0, 0, 0, 0.14); }
 .aside-foot { padding: 14px 18px; color: #63748a; font-size: 10px; }
 .header {
   height: 60px;

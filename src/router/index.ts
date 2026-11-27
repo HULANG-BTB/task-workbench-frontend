@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { resetMenuRoutes, syncMenuRoutes } from './dynamic'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -10,14 +11,19 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/',
+    name: 'Layout',
     component: () => import('@/layouts/BasicLayout.vue'),
-    redirect: '/dashboard',
+    redirect: '/dashboard/index',
     children: [
       {
         path: 'dashboard',
+        redirect: '/dashboard/index',
+      },
+      {
+        path: 'dashboard/index',
         name: 'Dashboard',
         component: () => import('@/views/dashboard/index.vue'),
-        meta: { title: '工作台', permission: 'dashboard:view' },
+        meta: { title: '概览', permission: 'dashboard:view' },
       },
       {
         path: 'system/user',
@@ -65,7 +71,7 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/dashboard',
+    redirect: '/dashboard/index',
   },
 ]
 
@@ -87,12 +93,22 @@ router.beforeEach(async (to) => {
   }
 
   if (!auth.userInfo) {
+    resetMenuRoutes()
     try {
       await auth.loadProfile()
     } catch {
       auth.clearLocal()
+      resetMenuRoutes()
       return { path: '/login', query: { redirect: to.fullPath } }
     }
+  }
+
+  // 侧边菜单与路由都由后端菜单驱动：菜单变化时重建动态路由
+  const added = syncMenuRoutes(router, auth.menus)
+  const hitFallback = to.matched.some((record) => record.path === '/:pathMatch(.*)*')
+  if (hitFallback && added > 0) {
+    // 当前导航命中了兜底路由，注册后重新解析一次
+    return { path: to.fullPath, replace: true }
   }
 
   const permission = to.meta.permission as string | undefined
