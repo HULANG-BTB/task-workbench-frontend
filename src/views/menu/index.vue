@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { menuApi } from '@/api/menu'
 import type { MenuItem, MenuPayload } from '@/types/menu'
 
 const loading = ref(false)
 const rows = ref<MenuItem[]>([])
+const keyword = ref('')
 const options = ref<Array<{ id: string; label: string }>>([])
 const dialogVisible = ref(false)
 const editingId = ref<string | null>(null)
@@ -22,6 +23,24 @@ function flatten(nodes: MenuItem[], depth = 0, acc: Array<{ id: string; label: s
   }
   return acc
 }
+
+function countMenus(nodes: MenuItem[]): number {
+  return nodes.reduce((sum, node) => sum + 1 + countMenus(node.children ?? []), 0)
+}
+
+const filteredRows = computed<MenuItem[]>(() => {
+  const key = keyword.value.trim()
+  if (!key) return rows.value
+  const filter = (items: MenuItem[]): MenuItem[] =>
+    items.reduce<MenuItem[]>((acc, item) => {
+      const children = filter(item.children ?? [])
+      if (item.name.includes(key) || item.permission?.includes(key) || children.length) {
+        acc.push({ ...item, children })
+      }
+      return acc
+    }, [])
+  return filter(rows.value)
+})
 
 async function load(): Promise<void> {
   loading.value = true
@@ -108,17 +127,25 @@ onMounted(load)
 
 <template>
   <div>
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">菜单管理</h1>
-        <p class="page-desc">最多三级；按钮级权限点由角色授权，无权限菜单不展示且直访返回 403</p>
-      </div>
-      <el-button type="primary" @click="openCreate()">新增顶级菜单</el-button>
-    </div>
-
     <div class="panel" style="padding: 16px">
+      <div class="toolbar">
+        <div class="toolbar-row">
+          <el-input
+            v-model="keyword"
+            placeholder="搜索菜单名称 / 权限点"
+            clearable
+            style="width: 240px"
+          />
+          <div class="toolbar-spacer" />
+          <span class="mono total-hint">TOTAL {{ countMenus(filteredRows) }}</span>
+        </div>
+        <div class="toolbar-row">
+          <el-button type="primary" @click="openCreate()">新增顶级菜单</el-button>
+        </div>
+      </div>
+
       <el-table
-        :data="rows"
+        :data="filteredRows"
         v-loading="loading"
         border
         row-key="id"
@@ -190,3 +217,7 @@ onMounted(load)
     </el-dialog>
   </div>
 </template>
+
+<style scoped>
+.total-hint { color: var(--tw-ink-soft); font-size: 11px; }
+</style>

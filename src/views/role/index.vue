@@ -136,30 +136,27 @@ onMounted(async () => {
 
 <template>
   <div>
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">角色管理</h1>
-        <p class="page-desc">内置角色可复制不可删除；多角色权限取并集，数据范围取最大</p>
-      </div>
-      <el-button type="primary" @click="openCreate">新增角色</el-button>
-    </div>
-
     <div class="panel" style="padding: 16px">
       <div class="toolbar">
-        <el-input
-          v-model="query.keyword"
-          placeholder="搜索角色名称 / 编码"
-          clearable
-          style="width: 240px"
-          @keyup.enter="query.page = 1; load()"
-        />
-        <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-          <el-option label="启用" value="active" />
-          <el-option label="禁用" value="disabled" />
-        </el-select>
-        <el-button @click="query.page = 1; load()">查询</el-button>
-        <div class="toolbar-spacer" />
-        <span class="mono total-hint">TOTAL {{ total }}</span>
+        <div class="toolbar-row">
+          <el-input
+            v-model="query.keyword"
+            placeholder="搜索角色名称 / 编码"
+            clearable
+            style="width: 240px"
+            @keyup.enter="query.page = 1; load()"
+          />
+          <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
+            <el-option label="启用" value="active" />
+            <el-option label="禁用" value="disabled" />
+          </el-select>
+          <el-button @click="query.page = 1; load()">查询</el-button>
+          <div class="toolbar-spacer" />
+          <span class="mono total-hint">TOTAL {{ total }}</span>
+        </div>
+        <div class="toolbar-row">
+          <el-button type="primary" @click="openCreate">新增角色</el-button>
+        </div>
       </div>
 
       <el-table :data="rows" v-loading="loading" border stripe>

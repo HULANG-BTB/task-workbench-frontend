@@ -80,30 +80,27 @@ async function toggle(row: Tenant): Promise<void> {
 
 <template>
   <div>
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">租户管理</h1>
-        <p class="page-desc">平台侧开通与停停用；平台管理员不读取租户业务数据</p>
-      </div>
-      <el-button type="primary" @click="openCreate">开通租户</el-button>
-    </div>
-
     <div class="panel" style="padding: 16px">
       <div class="toolbar">
-        <el-input
-          v-model="query.keyword"
-          placeholder="搜索租户名称 / 编码"
-          clearable
-          style="width: 240px"
-          @keyup.enter="query.page = 1; load()"
-        />
-        <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-          <el-option label="启用" value="active" />
-          <el-option label="停用" value="disabled" />
-        </el-select>
-        <el-button @click="query.page = 1; load()">查询</el-button>
-        <div class="toolbar-spacer" />
-        <span class="mono total-hint">TOTAL {{ total }}</span>
+        <div class="toolbar-row">
+          <el-input
+            v-model="query.keyword"
+            placeholder="搜索租户名称 / 编码"
+            clearable
+            style="width: 240px"
+            @keyup.enter="query.page = 1; load()"
+          />
+          <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
+            <el-option label="启用" value="active" />
+            <el-option label="停用" value="disabled" />
+          </el-select>
+          <el-button @click="query.page = 1; load()">查询</el-button>
+          <div class="toolbar-spacer" />
+          <span class="mono total-hint">TOTAL {{ total }}</span>
+        </div>
+        <div class="toolbar-row">
+          <el-button type="primary" @click="openCreate">开通租户</el-button>
+        </div>
       </div>
 
       <el-table :data="rows" v-loading="loading" border stripe>

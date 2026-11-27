@@ -142,24 +142,21 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h2>部门管理</h2>
-        <p class="sub">维护租户内多级部门结构，可指定部门负责人</p>
-      </div>
-      <el-button type="primary" @click="openCreate()">新增部门</el-button>
-    </div>
-
     <div class="card">
       <div class="toolbar">
-        <el-input
-          v-model="filterText"
-          placeholder="筛选部门名称"
-          clearable
-          style="width: 240px"
-        />
-        <div class="toolbar-spacer" />
-        <span class="mono total-hint">TOTAL {{ rows.length }}</span>
+        <div class="toolbar-row">
+          <el-input
+            v-model="filterText"
+            placeholder="筛选部门名称"
+            clearable
+            style="width: 240px"
+          />
+          <div class="toolbar-spacer" />
+          <span class="mono total-hint">TOTAL {{ rows.length }}</span>
+        </div>
+        <div class="toolbar-row">
+          <el-button type="primary" @click="openCreate()">新增部门</el-button>
+        </div>
       </div>
 
       <el-table

@@ -22,14 +22,6 @@ const shortcuts = [
 
 <template>
   <div>
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">工作台</h1>
-        <p class="page-desc">系统框架已就绪 · 身份与权限上下文来自 OAuth 2.0 登录态</p>
-      </div>
-      <span class="status-pill mono">FRAMEWORK ONLINE</span>
-    </div>
-
     <div class="identity-strip panel">
       <div><span class="k">租户</span><span class="v">{{ auth.userInfo?.tenant_name || '—' }}</span></div>
       <div><span class="k">账号</span><span class="v mono">{{ auth.userInfo?.username || '—' }}</span></div>
@@ -64,10 +56,6 @@ const shortcuts = [
 </template>
 
 <style scoped>
-.status-pill {
-  font-size: 10px; letter-spacing: 0.08em; color: #2c7a52;
-  background: #eef7f1; border: 1px solid #cfe6d8; padding: 5px 10px;
-}
 .identity-strip { display: flex; flex-wrap: wrap; margin-bottom: 18px; }
 .identity-strip > div { padding: 16px 22px; border-right: 1px solid var(--tw-line); }
 .identity-strip > div:last-child { border-right: none; }

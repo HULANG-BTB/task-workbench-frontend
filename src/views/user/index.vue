@@ -189,34 +189,31 @@ async function quickToggle(row: UserItem): Promise<void> {
 
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h2>用户管理</h2>
-        <p class="sub">用户归属部门；列表姓名与手机号脱敏展示</p>
-      </div>
-      <el-button type="primary" @click="openCreate">新增用户</el-button>
-    </div>
-
     <div class="split-panel">
       <aside class="tree-side">
         <DeptTree v-model="selectedDeptId" @update:model-value="onDeptChange" />
       </aside>
       <section class="list-side">
         <div class="toolbar">
-          <el-input
-            v-model="query.keyword"
-            placeholder="搜索账号 / 姓名 / 手机号"
-            clearable
-            style="width: 240px"
-            @keyup.enter="query.page = 1; load()"
-          />
-          <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-            <el-option label="启用" value="active" />
-            <el-option label="禁用" value="disabled" />
-          </el-select>
-          <el-button @click="query.page = 1; load()">查询</el-button>
-          <div class="toolbar-spacer" />
-          <span class="mono total-hint">TOTAL {{ total }}</span>
+          <div class="toolbar-row">
+            <el-input
+              v-model="query.keyword"
+              placeholder="搜索账号 / 姓名 / 手机号"
+              clearable
+              style="width: 240px"
+              @keyup.enter="query.page = 1; load()"
+            />
+            <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
+              <el-option label="启用" value="active" />
+              <el-option label="禁用" value="disabled" />
+            </el-select>
+            <el-button @click="query.page = 1; load()">查询</el-button>
+            <div class="toolbar-spacer" />
+            <span class="mono total-hint">TOTAL {{ total }}</span>
+          </div>
+          <div class="toolbar-row">
+            <el-button type="primary" @click="openCreate">新增用户</el-button>
+          </div>
         </div>
 
         <el-table :data="rows" v-loading="loading" border stripe>

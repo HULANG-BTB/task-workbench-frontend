@@ -104,30 +104,27 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h2>岗位管理</h2>
-        <p class="sub">岗位归属部门，仅标识职务，不直接决定数据范围</p>
-      </div>
-      <el-button type="primary" :disabled="!selectedDeptId" @click="openCreate">新增岗位</el-button>
-    </div>
-
     <div class="split-panel">
       <aside class="tree-side">
         <DeptTree v-model="selectedDeptId" @update:model-value="onDeptChange" />
       </aside>
       <section class="list-side">
         <div class="toolbar">
-          <el-input
-            v-model="keyword"
-            placeholder="搜索岗位名称或编码"
-            clearable
-            style="width: 240px"
-            @keyup.enter="keyword = keyword.trim(); load()"
-          />
-          <el-button @click="keyword = keyword.trim(); load()">查询</el-button>
-          <div class="toolbar-spacer" />
-          <span class="mono total-hint">TOTAL {{ rows.length }}</span>
+          <div class="toolbar-row">
+            <el-input
+              v-model="keyword"
+              placeholder="搜索岗位名称或编码"
+              clearable
+              style="width: 240px"
+              @keyup.enter="keyword = keyword.trim(); load()"
+            />
+            <el-button @click="keyword = keyword.trim(); load()">查询</el-button>
+            <div class="toolbar-spacer" />
+            <span class="mono total-hint">TOTAL {{ rows.length }}</span>
+          </div>
+          <div class="toolbar-row">
+            <el-button type="primary" :disabled="!selectedDeptId" @click="openCreate">新增岗位</el-button>
+          </div>
         </div>
 
         <el-table :data="rows" v-loading="loading" border stripe>

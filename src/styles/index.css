@@ -34,26 +34,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.page-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-
-.page-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.page-desc {
-  margin: 4px 0 0;
-  color: var(--tw-ink-soft);
-  font-size: 13px;
-}
-
 .panel {
   background: #fff;
   border: 1px solid var(--tw-line);
@@ -82,10 +62,16 @@ body {
 
 .toolbar {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.toolbar-row {
+  display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-  margin-bottom: 14px;
 }
 
 .toolbar-spacer {
