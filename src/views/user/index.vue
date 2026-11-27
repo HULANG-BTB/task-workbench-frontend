@@ -184,7 +184,7 @@ async function quickToggle(row: UserItem): Promise<void> {
   const next = row.status === 'active' ? 'disabled' : 'active'
   try {
     await ElMessageBox.confirm(
-      next === 'disabled' ? '禁用后该用户将无法登录，历史任务与周报保留。确认禁用？' : '确认启用该用户？',
+      next === 'disabled' ? '禁用后该用户将无法登录，其历史数据保留。确认禁用？' : '确认启用该用户？',
       next === 'disabled' ? '禁用用户' : '启用用户',
       { type: 'warning' },
     )

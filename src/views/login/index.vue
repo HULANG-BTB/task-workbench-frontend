@@ -57,7 +57,7 @@ function fillDemo(kind: 'platform' | 'admin' | 'member'): void {
       </div>
       <div class="brand-body">
         <p class="eyebrow mono">MULTI-TENANT WORKSPACE / v1.0</p>
-        <h1>把派发、确认与周报<br />收敛到一条可追溯的链路</h1>
+        <h1>把账号、权限与租户隔离<br />收敛到一套可复用的基础框架</h1>
         <p class="subtitle">角色 + 数据范围双维权限 · 租户行级隔离 · OAuth 2.0 会话</p>
         <ul class="feature-list">
           <li><span class="idx mono">01</span><span>租户隔离 — 所有业务数据强制绑定 tenant_id</span></li>

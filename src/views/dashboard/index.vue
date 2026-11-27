@@ -1,17 +1,32 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import PagePanel from '@/components/PagePanel.vue'
 import { useAuthStore } from '@/stores/auth'
+import type { MenuNode } from '@/types/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
 
-const metrics = [
-  { label: '待确认任务', value: '—', note: '任务模块接入后启用' },
-  { label: '进行中任务', value: '—', note: '任务模块接入后启用' },
-  { label: '逾期任务', value: '—', note: '任务模块接入后启用' },
-  { label: '周报提交率', value: '—', note: '周报模块接入后启用' },
-]
+/** 导航中可访问的页面数（后端菜单配置驱动，不含目录与按钮权限点） */
+const pageCount = computed(() => {
+  let count = 0
+  const walk = (nodes: MenuNode[]): void => {
+    for (const node of nodes) {
+      if (node.type === 'menu') count += 1
+      walk(node.children ?? [])
+    }
+  }
+  walk(auth.menus)
+  return count
+})
+
+const metrics = computed(() => [
+  { label: '可访问页面', value: String(pageCount.value), note: '由后端菜单配置下发' },
+  { label: '权限点', value: String(auth.userInfo?.permissions.length ?? 0), note: '当前账号累计授权' },
+  { label: '角色', value: String(auth.userInfo?.roles?.length ?? 0), note: (auth.userInfo?.roles || []).join(' / ') || '未分配角色' },
+  { label: '数据范围', value: auth.userInfo?.data_scope || '—', note: '角色数据权限上限' },
+])
 
 const shortcuts = [
   { title: '用户管理', desc: '账号、角色绑定与启停用', path: '/system/user', permission: 'system:user:list' },
