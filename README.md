@@ -2,6 +2,8 @@
 
 Vue 3 + TypeScript + Vite + Pinia + Vue Router + Element Plus。
 
+可作为多租户后台管理系统的前端基础模板：登录、权限路由、菜单驱动导航、表格页布局组件都已就绪，新增业务模块只需按约定加页面。
+
 ## 快速开始
 
 ```bash
@@ -14,11 +16,186 @@ npm run build      # tsc 检查 + 生产构建
 
 ## 已实现
 
-- OAuth 2.0 登录（密码模式）、令牌自动刷新、登出吊销
-- 路由守卫：未登录跳登录页、无权限跳 403
-- 租户管理、角色管理（菜单授权）、菜单管理、部门管理（树形）
-- 用户管理与岗位管理：左侧部门树 + 右侧业务列表，点击部门过滤（含下级）；新增用户默认归属选中部门、岗位按部门联动；新增岗位归属选中部门
-- 侧边栏按权限过滤；工作台展示身份与数据范围上下文
+- OAuth 2.0 登录（密码模式）、access token 自动刷新、登出吊销
+- 路由守卫：未登录跳登录页、无权限跳 403；首屏先加载 userinfo 再注册动态路由，避免权限闪烁
+- 侧边导航完全由后端菜单配置驱动，递归渲染，支持二级及以下任意层级（后端上限 5 级）
+- 权限控制：菜单按权限过滤、路由按 `meta.permission` 拦截、按钮按权限点 `v-if` 隐藏（不使用禁用态）
+- 页面：工作台、租户管理、角色管理（菜单授权）、菜单管理、部门管理（树形表格）、用户管理 / 岗位管理（左树右表）
+
+## 新增页面（后端三步走的第 3 步）
+
+前提：后端已完成菜单种子与数据迁移（见后端 README 的「新增业务模块」）。菜单节点的 `component` 字段就是这里的文件路径。
+
+动态路由会自动匹配 `src/views/<component>.vue` 或 `src/views/<component>/index.vue`，**不需要改 `router/`**；组件缺失时落到 `views/error/placeholder.vue` 占位页。
+
+### 1. 建页面文件
+
+菜单里 `component: "contract/list"` → 建 `src/views/contract/list.vue`。
+
+> 动态路由只按**后端返回的菜单**注册，所以页面文件建好但菜单还没配时会访问不到（走兜底重定向）。调试期可先在「菜单管理」里加一条临时菜单，或在 `router/index.ts` 临时加静态路由，菜单配好后删掉即可。
+
+### 2. 补接口封装与类型
+
+```ts
+// src/types/contract.ts
+import type { PageQuery } from './common'
+
+export interface ContractItem {
+  id: string
+  name: string
+  status: string
+}
+
+export type ContractQuery = PageQuery
+```
+
+```ts
+// src/api/contract.ts
+import { api } from './request'
+import type { PageData } from '@/types/common'
+import type { ContractItem, ContractQuery } from '@/types/contract'
+
+export const contractApi = {
+  list: (params: ContractQuery): Promise<PageData<ContractItem>> =>
+    api.get<PageData<ContractItem>>('/contracts', params),
+}
+```
+
+`api` 已统一解包后端 `{code, message, data}` 信封并处理 401 自动刷新，业务代码直接拿 `data`。
+
+### 3. 选布局组件
+
+| 场景 | 组件 | 说明 |
+|---|---|---|
+| 带表格/列表的页面 | `TreeTableLayout` | 自动测量可用高度，表格内部滚动，页面不用算高度 |
+| 工作台等非表格页面 | `PagePanel` | 提供 `#toolbar` / `#aside` / 默认 / `#footer` 插槽 |
+
+`TreeTableLayout` 插槽：
+
+- `#search`：toolbar 第一行，搜索框、筛选、查询按钮、`TOTAL` 统计
+- `#toolbar`：toolbar 第二行，新增/批量删除/导出等操作按钮
+- `#tree`：可选，左侧树（宽度 `aside-width`，默认 220px）
+- `#table="{ height }"`：表格，`:height="height"` 绑定组件算出的高度
+- `#footer`：分页
+
+### 4. 接权限
+
+```ts
+const auth = useAuthStore()
+const canCreate = computed(() => auth.hasPermission('contract:create'))
+const canUpdate = computed(() => auth.hasPermission('contract:update'))
+const canDelete = computed(() => auth.hasPermission('contract:delete'))
+const canRowAction = computed(() => auth.hasAnyPermission('contract:update', 'contract:delete'))
+```
+
+### 最小示例（表格页 + 分页）
+
+```vue
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import TreeTableLayout from '@/components/TreeTableLayout.vue'
+import { contractApi } from '@/api/contract'
+import { useAuthStore } from '@/stores/auth'
+import type { ContractItem } from '@/types/contract'
+
+const auth = useAuthStore()
+const canCreate = computed(() => auth.hasPermission('contract:create'))
+const canUpdate = computed(() => auth.hasPermission('contract:update'))
+const canDelete = computed(() => auth.hasPermission('contract:delete'))
+const canRowAction = computed(() => auth.hasAnyPermission('contract:update', 'contract:delete'))
+
+const loading = ref(false)
+const rows = ref<ContractItem[]>([])
+const total = ref(0)
+const query = reactive({ page: 1, size: 20, keyword: '' })
+
+async function load(): Promise<void> {
+  loading.value = true
+  try {
+    const data = await contractApi.list({
+      page: query.page,
+      size: query.size,
+      keyword: query.keyword.trim() || undefined,
+    })
+    rows.value = data.items
+    total.value = data.total
+  } finally {
+    loading.value = false
+  }
+}
+
+function search(): void {
+  query.page = 1
+  void load()
+}
+
+onMounted(() => { void load() })
+</script>
+
+<template>
+  <div class="page">
+    <TreeTableLayout>
+      <template #search>
+        <el-input
+          v-model="query.keyword"
+          placeholder="搜索合同名称"
+          clearable
+          style="width: 240px"
+          @keyup.enter="search"
+        />
+        <el-button @click="search">查询</el-button>
+        <div class="toolbar-spacer" />
+        <span class="mono total-hint">TOTAL {{ total }}</span>
+      </template>
+
+      <template v-if="canCreate" #toolbar>
+        <el-button type="primary">新增合同</el-button>
+      </template>
+
+      <template #table="{ height }">
+        <el-table v-loading="loading" :data="rows" border stripe :height="height">
+          <el-table-column prop="name" label="合同名称" min-width="200" />
+          <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column v-if="canRowAction" label="操作" width="140" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="canUpdate" link type="primary">编辑</el-button>
+              <el-button v-if="canDelete" link type="danger">删除</el-button>
+            </template>
+          </el-table-column>
+          <template #empty>
+            <el-empty description="暂无数据" />
+          </template>
+        </el-table>
+      </template>
+
+      <template #footer>
+        <div class="pagination">
+          <el-pagination
+            v-model:current-page="query.page"
+            v-model:page-size="query.size"
+            :total="total"
+            layout="prev, pager, next, sizes"
+            :page-sizes="[10, 20, 50]"
+            @current-change="load"
+            @size-change="query.page = 1; load()"
+          />
+        </div>
+      </template>
+    </TreeTableLayout>
+  </div>
+</template>
+```
+
+## 页面约定（新增模块必须遵守）
+
+- **不要写 `page-head` / `page-header` 页头**（标题 + 说明 + 右上角按钮）。标题已在面包屑/菜单里，全局样式也没有这类 class。
+- **toolbar 固定两行**：第一行搜索/筛选/查询/`TOTAL`，第二行操作按钮。新增按钮放第二行，不得放页头。
+- **页面根节点统一 `<div class="page">`**，不要自己写 `overflow: auto` 或固定高度——高度链路是 `html/body/#app → .layout → .main → .main-inner → .page → 布局组件`，打断后会失去撑满效果。
+- **所有表格页基于 `TreeTableLayout`**，不要手写 toolbar 和表格高度；非表格页用 `PagePanel`。
+- **按钮权限一律用 `v-if` 隐藏**，不要用 `:disabled` 置灰；「操作」列用 `canRowAction` 控制整列显隐，避免出现空列。只有表单字段的编辑态只读（如编码不可改）才允许 `:disabled`。
+- **树组件 label 直接用数据自身的 `name`**（`treeProps = { label: 'name', children: 'children' }`），不要额外拼计数；异步树要显式维护展开键。
+- 页面归属：部门管理保持**单面板 + 树形表格**；左树右表只用于用户管理、岗位管理。
+- 工作台等入口卡片的跳转用 `router.push('/system/user')` 这类完整路径，与菜单 `path` 保持一致，保证侧边栏高亮正确。
 
 ## 演示账号
 
@@ -32,10 +209,12 @@ npm run build      # tsc 检查 + 生产构建
 
 ```
 src/
-├── api/       请求封装（统一信封解包 + 401 自动刷新）
+├── api/       请求封装（统一信封解包 + 401 自动刷新）与各模块接口
 ├── types/     与后端 OpenAPI 对应的 TypeScript 契约
-├── stores/    Pinia 状态（认证上下文）
-├── router/    路由与权限守卫
-├── layouts/   主布局
-└── views/     页面
+├── stores/    Pinia 状态（认证上下文、权限判定）
+├── router/    静态路由、守卫、按菜单动态注册路由
+├── layouts/   主布局（侧边菜单 + 顶栏 + 内容区）
+├── components/ TreeTableLayout / PagePanel / DeptTree / SideMenuItem
+├── utils/     菜单路径解析、图标映射、令牌存取
+└── views/     页面（目录名与菜单 component 字段一致）
 ```
