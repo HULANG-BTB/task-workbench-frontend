@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import PagePanel from '@/components/PagePanel.vue'
+import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import { menuApi } from '@/api/menu'
 import type { MenuItem, MenuPayload } from '@/types/menu'
 
@@ -128,34 +128,31 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <PagePanel>
+    <TreeTableLayout>
+      <template #search>
+        <el-input
+          v-model="keyword"
+          placeholder="搜索菜单名称 / 权限点"
+          clearable
+          style="width: 240px"
+        />
+        <div class="toolbar-spacer" />
+        <span class="mono total-hint">TOTAL {{ countMenus(filteredRows) }}</span>
+      </template>
       <template #toolbar>
-        <div class="toolbar">
-          <div class="toolbar-row">
-            <el-input
-              v-model="keyword"
-              placeholder="搜索菜单名称 / 权限点"
-              clearable
-              style="width: 240px"
-            />
-            <div class="toolbar-spacer" />
-            <span class="mono total-hint">TOTAL {{ countMenus(filteredRows) }}</span>
-          </div>
-          <div class="toolbar-row">
-            <el-button type="primary" @click="openCreate()">新增顶级菜单</el-button>
-          </div>
-        </div>
+        <el-button type="primary" @click="openCreate()">新增顶级菜单</el-button>
       </template>
 
-      <el-table
-        :data="filteredRows"
-        v-loading="loading"
-        border
-        height="100%"
-        row-key="id"
-        :tree-props="{ children: 'children' }"
-        default-expand-all
-      >
+      <template #table="{ height }">
+        <el-table
+          :data="filteredRows"
+          v-loading="loading"
+          border
+          :height="height"
+          row-key="id"
+          :tree-props="{ children: 'children' }"
+          default-expand-all
+        >
         <el-table-column prop="name" label="名称" min-width="200" />
         <el-table-column label="类型" width="100">
           <template #default="{ row }">
@@ -181,8 +178,9 @@ onMounted(load)
             <el-button link type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
-      </el-table>
-    </PagePanel>
+        </el-table>
+      </template>
+    </TreeTableLayout>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑菜单' : '新增菜单'" width="540px">
       <el-form label-position="top">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import PagePanel from '@/components/PagePanel.vue'
+import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import { deptApi } from '@/api/org'
 import { userApi } from '@/api/user'
 import type { DeptItem, DeptPayload } from '@/types/org'
@@ -148,35 +148,32 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <PagePanel>
+    <TreeTableLayout>
+      <template #search>
+        <el-input
+          v-model="filterText"
+          placeholder="搜索部门名称"
+          clearable
+          style="width: 240px"
+        />
+        <div class="toolbar-spacer" />
+        <span class="mono total-hint">TOTAL {{ totalCount }}</span>
+      </template>
       <template #toolbar>
-        <div class="toolbar">
-          <div class="toolbar-row">
-            <el-input
-              v-model="filterText"
-              placeholder="搜索部门名称"
-              clearable
-              style="width: 240px"
-            />
-            <div class="toolbar-spacer" />
-            <span class="mono total-hint">TOTAL {{ totalCount }}</span>
-          </div>
-          <div class="toolbar-row">
-            <el-button type="primary" @click="openCreate()">新增部门</el-button>
-          </div>
-        </div>
+        <el-button type="primary" @click="openCreate()">新增部门</el-button>
       </template>
 
-      <el-table
-        :data="filteredRows"
-        v-loading="loading"
-        row-key="id"
-        border
-        stripe
-        height="100%"
-        :tree-props="{ children: 'children' }"
-        default-expand-all
-      >
+      <template #table="{ height }">
+        <el-table
+          :data="filteredRows"
+          v-loading="loading"
+          row-key="id"
+          border
+          stripe
+          :height="height"
+          :tree-props="{ children: 'children' }"
+          default-expand-all
+        >
         <el-table-column prop="name" label="部门名称" min-width="220" />
         <el-table-column label="负责人" min-width="120">
           <template #default="{ row }">{{ row.leader_name || '—' }}</template>
@@ -204,8 +201,9 @@ onMounted(() => {
         <template #empty>
           <el-empty description="暂无部门" />
         </template>
-      </el-table>
-    </PagePanel>
+        </el-table>
+      </template>
+    </TreeTableLayout>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑部门' : '新增部门'" width="500px">
       <el-form label-position="top">

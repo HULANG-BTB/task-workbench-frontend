@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import PagePanel from '@/components/PagePanel.vue'
+import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import DeptTree from '@/components/DeptTree.vue'
 import { userApi } from '@/api/user'
 import { roleApi } from '@/api/role'
@@ -190,35 +190,32 @@ async function quickToggle(row: UserItem): Promise<void> {
 
 <template>
   <div class="page">
-    <PagePanel>
-      <template #aside>
+    <TreeTableLayout>
+      <template #tree>
         <DeptTree v-model="selectedDeptId" @update:model-value="onDeptChange" />
       </template>
+      <template #search>
+        <el-input
+          v-model="query.keyword"
+          placeholder="搜索账号 / 姓名 / 手机号"
+          clearable
+          style="width: 240px"
+          @keyup.enter="query.page = 1; load()"
+        />
+        <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
+          <el-option label="启用" value="active" />
+          <el-option label="禁用" value="disabled" />
+        </el-select>
+        <el-button @click="query.page = 1; load()">查询</el-button>
+        <div class="toolbar-spacer" />
+        <span class="mono total-hint">TOTAL {{ total }}</span>
+      </template>
       <template #toolbar>
-        <div class="toolbar">
-          <div class="toolbar-row">
-            <el-input
-              v-model="query.keyword"
-              placeholder="搜索账号 / 姓名 / 手机号"
-              clearable
-              style="width: 240px"
-              @keyup.enter="query.page = 1; load()"
-            />
-            <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-              <el-option label="启用" value="active" />
-              <el-option label="禁用" value="disabled" />
-            </el-select>
-            <el-button @click="query.page = 1; load()">查询</el-button>
-            <div class="toolbar-spacer" />
-            <span class="mono total-hint">TOTAL {{ total }}</span>
-          </div>
-          <div class="toolbar-row">
-            <el-button type="primary" @click="openCreate">新增用户</el-button>
-          </div>
-        </div>
+        <el-button type="primary" @click="openCreate">新增用户</el-button>
       </template>
 
-      <el-table :data="rows" v-loading="loading" border stripe height="100%">
+      <template #table="{ height }">
+        <el-table :data="rows" v-loading="loading" border stripe :height="height">
           <el-table-column prop="username" label="账号" min-width="130">
             <template #default="{ row }"><span class="mono">{{ row.username }}</span></template>
           </el-table-column>
@@ -256,8 +253,9 @@ async function quickToggle(row: UserItem): Promise<void> {
             </template>
           </el-table-column>
         </el-table>
+      </template>
 
-        <template #footer>
+      <template #footer>
           <div class="pagination">
             <el-pagination
               v-model:current-page="query.page"
@@ -270,7 +268,7 @@ async function quickToggle(row: UserItem): Promise<void> {
             />
           </div>
         </template>
-    </PagePanel>
+    </TreeTableLayout>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑用户' : '新增用户'" width="540px">
       <el-form label-position="top">

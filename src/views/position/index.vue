@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import PagePanel from '@/components/PagePanel.vue'
+import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import DeptTree from '@/components/DeptTree.vue'
 import { deptApi, positionApi } from '@/api/org'
 import type { DeptItem, PositionItem, PositionPayload } from '@/types/org'
@@ -105,31 +105,28 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <PagePanel>
-      <template #aside>
+    <TreeTableLayout>
+      <template #tree>
         <DeptTree v-model="selectedDeptId" @update:model-value="onDeptChange" />
       </template>
+      <template #search>
+        <el-input
+          v-model="keyword"
+          placeholder="搜索岗位名称或编码"
+          clearable
+          style="width: 240px"
+          @keyup.enter="keyword = keyword.trim(); load()"
+        />
+        <el-button @click="keyword = keyword.trim(); load()">查询</el-button>
+        <div class="toolbar-spacer" />
+        <span class="mono total-hint">TOTAL {{ rows.length }}</span>
+      </template>
       <template #toolbar>
-        <div class="toolbar">
-          <div class="toolbar-row">
-            <el-input
-              v-model="keyword"
-              placeholder="搜索岗位名称或编码"
-              clearable
-              style="width: 240px"
-              @keyup.enter="keyword = keyword.trim(); load()"
-            />
-            <el-button @click="keyword = keyword.trim(); load()">查询</el-button>
-            <div class="toolbar-spacer" />
-            <span class="mono total-hint">TOTAL {{ rows.length }}</span>
-          </div>
-          <div class="toolbar-row">
-            <el-button type="primary" :disabled="!selectedDeptId" @click="openCreate">新增岗位</el-button>
-          </div>
-        </div>
+        <el-button type="primary" :disabled="!selectedDeptId" @click="openCreate">新增岗位</el-button>
       </template>
 
-      <el-table :data="rows" v-loading="loading" border stripe height="100%">
+      <template #table="{ height }">
+        <el-table :data="rows" v-loading="loading" border stripe :height="height">
           <el-table-column prop="name" label="岗位名称" min-width="160" />
           <el-table-column label="岗位编码" min-width="140">
             <template #default="{ row }"><span class="mono">{{ row.code || '—' }}</span></template>
@@ -157,7 +154,8 @@ onMounted(() => {
             <el-empty :description="selectedDeptId ? '该部门暂无岗位，点击右上角新增' : '请先在左侧选择部门'" />
           </template>
         </el-table>
-    </PagePanel>
+      </template>
+    </TreeTableLayout>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑岗位' : '新增岗位'" width="460px">
       <el-form label-position="top">

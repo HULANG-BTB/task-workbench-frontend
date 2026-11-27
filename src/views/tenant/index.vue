@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import PagePanel from '@/components/PagePanel.vue'
+import TreeTableLayout from '@/components/TreeTableLayout.vue'
 import { tenantApi } from '@/api/tenant'
 import type { Tenant, TenantPayload } from '@/types/tenant'
 
@@ -81,32 +81,29 @@ async function toggle(row: Tenant): Promise<void> {
 
 <template>
   <div class="page">
-    <PagePanel>
+    <TreeTableLayout>
+      <template #search>
+        <el-input
+          v-model="query.keyword"
+          placeholder="搜索租户名称 / 编码"
+          clearable
+          style="width: 240px"
+          @keyup.enter="query.page = 1; load()"
+        />
+        <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
+          <el-option label="启用" value="active" />
+          <el-option label="停用" value="disabled" />
+        </el-select>
+        <el-button @click="query.page = 1; load()">查询</el-button>
+        <div class="toolbar-spacer" />
+        <span class="mono total-hint">TOTAL {{ total }}</span>
+      </template>
       <template #toolbar>
-        <div class="toolbar">
-          <div class="toolbar-row">
-            <el-input
-              v-model="query.keyword"
-              placeholder="搜索租户名称 / 编码"
-              clearable
-              style="width: 240px"
-              @keyup.enter="query.page = 1; load()"
-            />
-            <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-              <el-option label="启用" value="active" />
-              <el-option label="停用" value="disabled" />
-            </el-select>
-            <el-button @click="query.page = 1; load()">查询</el-button>
-            <div class="toolbar-spacer" />
-            <span class="mono total-hint">TOTAL {{ total }}</span>
-          </div>
-          <div class="toolbar-row">
-            <el-button type="primary" @click="openCreate">开通租户</el-button>
-          </div>
-        </div>
+        <el-button type="primary" @click="openCreate">开通租户</el-button>
       </template>
 
-      <el-table :data="rows" v-loading="loading" border stripe height="100%">
+      <template #table="{ height }">
+        <el-table :data="rows" v-loading="loading" border stripe :height="height">
         <el-table-column prop="name" label="租户名称" min-width="160" />
         <el-table-column prop="code" label="租户编码" min-width="140">
           <template #default="{ row }"><span class="mono">{{ row.code }}</span></template>
@@ -129,7 +126,8 @@ async function toggle(row: Tenant): Promise<void> {
             </el-button>
           </template>
         </el-table-column>
-      </el-table>
+        </el-table>
+      </template>
 
       <template #footer>
         <div class="pagination">
@@ -144,7 +142,7 @@ async function toggle(row: Tenant): Promise<void> {
           />
         </div>
       </template>
-    </PagePanel>
+    </TreeTableLayout>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑租户' : '开通租户'" width="480px">
       <el-form label-position="top">
