@@ -114,7 +114,7 @@ onMounted(() => {
 
     <div class="split-panel">
       <aside class="tree-side">
-        <DeptTree v-model="selectedDeptId" count-type="position" @update:model-value="onDeptChange" />
+        <DeptTree v-model="selectedDeptId" @update:model-value="onDeptChange" />
       </aside>
       <section class="list-side">
         <div class="toolbar">

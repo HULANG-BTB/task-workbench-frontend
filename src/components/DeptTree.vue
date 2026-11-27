@@ -1,20 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { deptApi } from '@/api/org'
 import type { DeptItem } from '@/types/org'
 
 const props = defineProps<{
   modelValue: string | null
-  countType?: 'user' | 'position'
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string | null]
 }>()
-
-interface TreeNode extends DeptItem {
-  label: string
-  children?: TreeNode[]
-}
 
 interface TreeStoreNode {
   expanded: boolean
@@ -34,22 +28,7 @@ const expandedKeys = ref<string[]>([])
 const allExpanded = ref(true)
 const treeRef = ref<TreeInstance | null>(null)
 
-const treeProps = { label: 'label', children: 'children' } as const
-
-function label(node: DeptItem): string {
-  const count = props.countType === 'user' ? node.user_count : node.position_count
-  return `${node.name} (${count})`
-}
-
-function toTreeNodes(items: DeptItem[]): TreeNode[] {
-  return items.map((item) => ({
-    ...item,
-    label: label(item),
-    children: item.children?.length ? toTreeNodes(item.children) : [],
-  }))
-}
-
-const nodes = computed<TreeNode[]>(() => toTreeNodes(tree.value))
+const treeProps = { label: 'name', children: 'children' } as const
 
 function branchKeys(items: DeptItem[]): string[] {
   return items.flatMap((item) =>
@@ -120,7 +99,7 @@ defineExpose({ refresh: load })
     <el-input v-model="filterText" placeholder="筛选部门" clearable size="small" class="tree-filter" />
     <el-tree
       ref="treeRef"
-      :data="nodes"
+      :data="tree"
       node-key="id"
       :props="treeProps"
       :filter-node-method="filterNode"
