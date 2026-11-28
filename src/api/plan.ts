@@ -1,7 +1,7 @@
 import { api } from './request'
 import type {
   AvailableFeature, FeatureItem, FeatureOption, FeaturePayload, MyPlan,
-  PlanItem, PlanPayload, RecyclableMenu, SubscriptionItem,
+  PermissionCatalog, PlanItem, PlanPayload, RecyclableMenu, SubscriptionItem,
 } from '@/types/plan'
 
 export const planApi = {
@@ -27,6 +27,9 @@ export const planApi = {
 
   featureOptions: (): Promise<{ items: FeatureOption[] }> =>
     api.get<{ items: FeatureOption[] }>('/features/options'),
+
+  permissionOptions: (): Promise<PermissionCatalog> =>
+    api.get<PermissionCatalog>('/features/permission-options'),
 
   createFeature: (data: FeaturePayload): Promise<FeatureItem> =>
     api.post<FeatureItem>('/features', data),

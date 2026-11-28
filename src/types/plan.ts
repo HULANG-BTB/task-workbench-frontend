@@ -1,10 +1,37 @@
+/** 功能模板里的一个菜单节点，字段与后端 menu_reconcile._create_instance 对齐 */
+export interface MenuTemplateNode {
+  key: string
+  name: string
+  type: 'directory' | 'menu' | 'button' | 'link'
+  path?: string
+  component?: string | null
+  url?: string | null
+  icon?: string | null
+  permission?: string | null
+  sort?: number
+  parent_key?: string | null
+  children?: MenuTemplateNode[]
+}
+
+export interface PermissionOption {
+  code: string
+  group: string
+  summary: string
+  apis: string[]
+}
+
+export interface PermissionCatalog {
+  items: PermissionOption[]
+  total: number
+}
+
 export interface FeatureItem {
   id: string
   code: string
   name: string
   category: string | null
   description: string | null
-  default_menu: Array<Record<string, unknown>>
+  default_menu: MenuTemplateNode[]
   permission_codes: string[]
   status: 'draft' | 'active' | 'disabled'
 }
@@ -21,7 +48,7 @@ export interface FeaturePayload {
   name: string
   category?: string
   description?: string
-  default_menu?: Array<Record<string, unknown>>
+  default_menu?: MenuTemplateNode[]
   permission_codes?: string[]
 }
 

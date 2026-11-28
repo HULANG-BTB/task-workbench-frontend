@@ -2,10 +2,12 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import TreeTableLayout from '@/components/TreeTableLayout.vue'
+import FeatureMenuEditor from '@/components/FeatureMenuEditor.vue'
 import { planApi } from '@/api/plan'
 import { useAuthStore } from '@/stores/auth'
-import type { FeatureItem, FeaturePayload } from '@/types/plan'
-import { isRegisteredView, viewLabel } from '@/views/entry'
+import type { FeatureItem, FeaturePayload, MenuTemplateNode, PermissionOption } from '@/types/plan'
+
+interface EditorHandle { validate: () => string[] }
 
 const auth = useAuthStore()
 const canCreate = computed(() => auth.hasPermission('platform:feature:create'))
@@ -17,28 +19,50 @@ const loading = ref(false)
 const rows = ref<FeatureItem[]>([])
 const keyword = ref('')
 const statusFilter = ref('')
+const permissionOptions = ref<PermissionOption[]>([])
 const dialogVisible = ref(false)
 const editingId = ref<string | null>(null)
 const saving = ref(false)
-const form = reactive<FeaturePayload>({
+const menuEditor = ref<EditorHandle | null>(null)
+const form = reactive<FeaturePayload & { default_menu: MenuTemplateNode[]; permission_codes: string[] }>({
   code: '', name: '', category: '', description: '',
   default_menu: [], permission_codes: [],
 })
-const defaultMenuText = ref('[]')
-const permissionText = ref('')
 
 const statusLabel: Record<string, string> = {
   draft: '草稿', active: '已发布', disabled: '已下架',
 }
 
+const groupedPermissions = computed(() => {
+  const map = new Map<string, PermissionOption[]>()
+  for (const item of permissionOptions.value) {
+    const list = map.get(item.group) || []
+    list.push(item)
+    map.set(item.group, list)
+  }
+  // 历史遗留权限点：代码里已删除但功能仍在用，保留为可选项避免编辑时丢值
+  const known = new Set(permissionOptions.value.map((item) => item.code))
+  const stale = (form.permission_codes || [])
+    .filter((code) => !known.has(code))
+    .map((code) => ({ code, group: '历史权限点', summary: '代码中已不存在，建议清理', apis: [] }))
+  if (stale.length) map.set('历史权限点', stale)
+  return Array.from(map, ([label, items]) => ({ label, items }))
+})
+
 async function load(): Promise<void> {
   loading.value = true
   try {
-    const data = await planApi.listFeatures({
-      keyword: keyword.value || undefined,
-      status: statusFilter.value || undefined,
-    })
+    const [data, catalog] = await Promise.all([
+      planApi.listFeatures({
+        keyword: keyword.value || undefined,
+        status: statusFilter.value || undefined,
+      }),
+      permissionOptions.value.length
+        ? Promise.resolve(null)
+        : planApi.permissionOptions().catch(() => null),
+    ])
     rows.value = data.items
+    if (catalog) permissionOptions.value = catalog.items
   } finally {
     loading.value = false
   }
@@ -50,8 +74,6 @@ function openCreate(): void {
     code: '', name: '', category: '', description: '',
     default_menu: [], permission_codes: [],
   })
-  defaultMenuText.value = '[]'
-  permissionText.value = ''
   dialogVisible.value = true
 }
 
@@ -63,8 +85,6 @@ function openEdit(row: FeatureItem): void {
     default_menu: JSON.parse(JSON.stringify(row.default_menu || [])),
     permission_codes: [...(row.permission_codes || [])],
   })
-  defaultMenuText.value = JSON.stringify(form.default_menu, null, 2)
-  permissionText.value = (form.permission_codes || []).join('\n')
   dialogVisible.value = true
 }
 
@@ -73,20 +93,22 @@ async function save(): Promise<void> {
     ElMessage.warning('请填写功能名称与编码')
     return
   }
-  try {
-    form.default_menu = JSON.parse(defaultMenuText.value)
-    form.permission_codes = permissionText.value
-      .split('\n').map((item) => item.trim()).filter(Boolean)
-  } catch {
-    ElMessage.error('默认菜单必须是合法 JSON 数组')
+  const errors = menuEditor.value?.validate() || []
+  if (errors.length) {
+    ElMessage.warning(`菜单模板配置有误：${errors.slice(0, 3).join('；')}${errors.length > 3 ? '…' : ''}`)
     return
   }
   saving.value = true
   try {
+    const payload: FeaturePayload = {
+      ...form,
+      default_menu: (form.default_menu || []).map((node) => stripEmpty(node)),
+      permission_codes: [...new Set((form.permission_codes || []).filter(Boolean))],
+    }
     if (editingId.value) {
-      await planApi.updateFeature(editingId.value, form)
+      await planApi.updateFeature(editingId.value, payload)
     } else {
-      await planApi.createFeature(form)
+      await planApi.createFeature(payload)
     }
     ElMessage.success('保存成功，功能默认为草稿状态')
     dialogVisible.value = false
@@ -94,6 +116,22 @@ async function save(): Promise<void> {
   } finally {
     saving.value = false
   }
+}
+
+/** 去掉空字符串字段，避免模板里堆一层 null/"" 干扰对账 */
+function stripEmpty(node: MenuTemplateNode): MenuTemplateNode {
+  const result: MenuTemplateNode = {
+    key: node.key.trim(),
+    name: node.name.trim(),
+    type: node.type,
+    sort: Number(node.sort) || 0,
+  }
+  for (const field of ['path', 'component', 'url', 'icon', 'permission', 'parent_key'] as const) {
+    const value = node[field]
+    if (typeof value === 'string' && value.trim()) result[field] = value.trim()
+  }
+  if (node.children?.length) result.children = node.children.map(stripEmpty)
+  return result
 }
 
 async function publish(row: FeatureItem, next: FeatureItem['status']): Promise<void> {
@@ -113,28 +151,8 @@ async function publish(row: FeatureItem, next: FeatureItem['status']): Promise<v
 }
 
 /** 统计模板内节点数，便于平台管理员检查模板是否配好 */
-function countNodes(nodes: Array<Record<string, unknown>>): number {
-  return nodes.reduce((sum, node) => {
-    const children = Array.isArray(node.children) ? (node.children as Array<Record<string, unknown>>) : []
-    return sum + 1 + countNodes(children)
-  }, 0)
-}
-
-/** 检查模板里的 component 是否已在登记表中 */
-function templateIssues(nodes: Array<Record<string, unknown>>): string[] {
-  const issues: string[] = []
-  const walk = (list: Array<Record<string, unknown>>) => {
-    for (const node of list) {
-      const component = typeof node.component === 'string' ? node.component : ''
-      if (component && !isRegisteredView(component)) {
-        issues.push(`${String(node.name ?? node.key ?? '')} → ${component}`)
-      }
-      const children = Array.isArray(node.children) ? (node.children as Array<Record<string, unknown>>) : []
-      walk(children)
-    }
-  }
-  walk(nodes)
-  return issues
+function countNodes(nodes: MenuTemplateNode[]): number {
+  return nodes.reduce((sum, node) => sum + 1 + countNodes(node.children || []), 0)
 }
 
 onMounted(load)
@@ -207,34 +225,53 @@ onMounted(load)
       </template>
     </TreeTableLayout>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑功能' : '新增功能'" width="760px">
+    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑功能' : '新增功能'" width="960px" top="4vh">
       <el-form label-position="top">
-        <el-form-item label="功能名称">
-          <el-input v-model="form.name" maxlength="100" />
+        <div class="form-grid">
+          <el-form-item label="功能名称">
+            <el-input v-model="form.name" maxlength="100" />
+          </el-form-item>
+          <el-form-item label="功能编码">
+            <el-input v-model="form.code" :disabled="!!editingId" maxlength="64" placeholder="小写字母、数字、下划线、短横线" />
+          </el-form-item>
+          <el-form-item label="分类">
+            <el-input v-model="form.category" maxlength="50" />
+          </el-form-item>
+          <el-form-item label="说明">
+            <el-input v-model="form.description" maxlength="200" />
+          </el-form-item>
+        </div>
+
+        <el-form-item label="权限点（可多选，支持新建代码中尚未声明的权限点）">
+          <el-select
+            v-model="form.permission_codes"
+            multiple
+            filterable
+            allow-create
+            default-first-option
+            style="width: 100%"
+            placeholder="选择或输入权限点，如 system:xxx:list"
+          >
+            <el-option-group v-for="group in groupedPermissions" :key="group.label" :label="group.label">
+              <el-option
+                v-for="item in group.items"
+                :key="item.code"
+                :label="`${item.code} · ${item.summary}`"
+                :value="item.code"
+              />
+            </el-option-group>
+          </el-select>
+          <div class="form-hint">清单来自后端接口的 require_permissions 声明；新建权限点需同步到接口才会真正生效。</div>
         </el-form-item>
-        <el-form-item label="功能编码">
-          <el-input v-model="form.code" :disabled="!!editingId" maxlength="64" placeholder="小写字母、数字、下划线、短横线" />
-        </el-form-item>
-        <el-form-item label="分类">
-          <el-input v-model="form.category" maxlength="50" />
-        </el-form-item>
-        <el-form-item label="说明">
-          <el-input v-model="form.description" type="textarea" :rows="2" />
-        </el-form-item>
-        <el-form-item label="权限点（每行一个，需与接口 require_permissions 一致）">
-          <el-input v-model="permissionText" type="textarea" :rows="4" />
-        </el-form-item>
-        <el-form-item label="默认菜单模板（JSON 数组）">
-          <el-input v-model="defaultMenuText" type="textarea" :rows="12" class="mono json-input" />
+
+        <el-form-item label="默认菜单模板（可视化配置，发布后按模板为租户生成菜单）">
+          <FeatureMenuEditor
+            ref="menuEditor"
+            :nodes="form.default_menu"
+            :permissions="permissionOptions"
+          />
           <div class="form-hint">
-            节点字段：key（稳定标识）、name、type（directory/menu/button）、path、component、permission、icon、sort、children。
-            <template v-if="form.default_menu?.length">
-              未登记组件：
-              <span v-if="templateIssues(form.default_menu).length" class="warn">
-                {{ templateIssues(form.default_menu).join('；') }}
-              </span>
-              <span v-else>无（{{ viewLabel(form.default_menu[0]?.component as string) || '已核对' }}）</span>
-            </template>
+            节点标识 key 是对账稳定标识，保存后不要随意修改；component 只能选已登记页面；目录可挂按钮，页面可挂按钮子节点。
           </div>
         </el-form-item>
       </el-form>
@@ -251,6 +288,5 @@ onMounted(load)
 .perm-tag { margin: 0 4px 4px 0; }
 .muted { color: var(--tw-ink-soft); font-size: 11px; }
 .form-hint { margin-top: 6px; font-size: 11px; line-height: 1.6; color: var(--tw-ink-soft); }
-.json-input :deep(textarea) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-.warn { color: #b8730a; }
+.form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 16px; }
 </style>
