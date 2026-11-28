@@ -14,6 +14,7 @@ const canRowAction = computed(() => canCreate.value || canUpdate.value || canTog
 
 const loading = ref(false)
 const rows = ref<PlanItem[]>([])
+const total = ref(0)
 const keyword = ref('')
 const status = ref('')
 const featureOptions = ref<FeatureOption[]>([])
@@ -33,7 +34,8 @@ async function load(): Promise<void> {
       planApi.listPlans({ keyword: keyword.value || undefined, status: status.value || undefined }),
       planApi.featureOptions(),
     ])
-    rows.value = plans
+    rows.value = plans.items
+    total.value = plans.total
     featureOptions.value = options.items
   } finally {
     loading.value = false
@@ -120,7 +122,7 @@ onMounted(load)
         </el-select>
         <el-button @click="load()">查询</el-button>
         <div class="toolbar-spacer" />
-        <span class="mono total-hint">TOTAL {{ rows.length }}</span>
+        <span class="mono total-hint">TOTAL {{ total }}</span>
       </template>
       <template #toolbar>
         <el-button v-if="canCreate" type="primary" @click="openCreate">新增套餐</el-button>

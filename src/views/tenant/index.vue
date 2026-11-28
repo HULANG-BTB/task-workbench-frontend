@@ -53,7 +53,7 @@ async function load(): Promise<void> {
 }
 
 async function loadPlans(): Promise<void> {
-  plans.value = await planApi.listPlans({ status: 'active' })
+  plans.value = (await planApi.listPlans({ status: 'active' })).items
 }
 
 function openCreate(): void {

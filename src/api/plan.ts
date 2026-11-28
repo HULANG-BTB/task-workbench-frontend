@@ -6,8 +6,9 @@ import type {
 
 export const planApi = {
   // ---- 平台侧套餐 ----
-  listPlans: (params?: { keyword?: string; status?: string }): Promise<PlanItem[]> =>
-    api.get<PlanItem[]>('/plans', params),
+  listPlans: (params?: { keyword?: string; status?: string }): Promise<{
+    items: PlanItem[]; total: number
+  }> => api.get<{ items: PlanItem[]; total: number }>('/plans', params),
 
   getPlan: (id: string): Promise<PlanItem> => api.get<PlanItem>(`/plans/${id}`),
 
