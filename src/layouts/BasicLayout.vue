@@ -138,6 +138,12 @@ async function handleLogout(): Promise<void> {
               </el-dropdown-menu>
             </template>
           </el-dropdown>
+          <span class="plan-tag" :class="auth.myPlan?.plan_status || 'active'">
+            {{ auth.myPlan?.name || '套餐' }}
+          </span>
+          <span v-if="auth.myPlan?.plan_status && auth.myPlan.plan_status !== 'active'" class="plan-alert">
+            套餐{{ auth.myPlan.plan_status === 'grace' ? '宽限期' : '已到期' }}
+          </span>
           <span class="scope-tag">{{ auth.userInfo?.data_scope || 'self' }}</span>
           <el-dropdown>
             <span class="user-trigger">
@@ -242,6 +248,16 @@ async function handleLogout(): Promise<void> {
 .scope-tag {
   font-size: 11px; color: var(--tw-accent);
   background: #eef3f8; padding: 3px 8px;
+}
+.plan-tag {
+  font-size: 11px; color: var(--tw-ink-soft);
+  border: 1px solid var(--tw-line); padding: 3px 8px;
+}
+.plan-tag.grace { color: #b8730a; border-color: #b8730a; }
+.plan-tag.expired { color: #c8422e; border-color: #c8422e; }
+.plan-alert {
+  font-size: 11px; padding: 3px 8px;
+  background: #fff4e2; color: #b8730a;
 }
 .user-trigger { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; }
 .main {

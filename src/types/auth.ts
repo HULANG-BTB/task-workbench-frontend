@@ -22,7 +22,7 @@ export interface MenuNode {
   tenant_id: string
   parent_id: string | null
   name: string
-  type: 'directory' | 'menu' | 'button'
+  type: 'directory' | 'menu' | 'button' | 'link'
   path: string | null
   component: string | null
   icon: string | null

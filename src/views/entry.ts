@@ -74,10 +74,28 @@ export const viewEntries: ViewEntry[] = [
     loader: () => import('./access-log/index.vue'),
   },
   {
+    key: 'system/my-plan',
+    label: '我的套餐',
+    group: '系统管理',
+    loader: () => import('./my-plan/index.vue'),
+  },
+  {
     key: 'platform/tenant',
     label: '租户管理',
     group: '平台管理',
     loader: () => import('./tenant/index.vue'),
+  },
+  {
+    key: 'platform/plan',
+    label: '套餐管理',
+    group: '平台管理',
+    loader: () => import('./platform-plan/index.vue'),
+  },
+  {
+    key: 'platform/feature',
+    label: '功能管理',
+    group: '平台管理',
+    loader: () => import('./platform-feature/index.vue'),
   },
 ]
 

@@ -1,13 +1,19 @@
 import type { MenuNode } from './auth'
 
-export type MenuItem = MenuNode
+export interface MenuItem extends MenuNode {
+  url?: string | null
+  feature_code?: string | null
+  feature_node?: string | null
+  plan_state?: 'active' | 'suspended'
+}
 
 export interface MenuPayload {
   name: string
   parent_id?: string | null
-  type: 'directory' | 'menu' | 'button'
+  type: 'directory' | 'menu' | 'button' | 'link'
   path?: string
   component?: string | null
+  url?: string | null
   icon?: string
   permission?: string
   sort?: number

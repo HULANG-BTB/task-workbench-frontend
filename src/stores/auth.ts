@@ -3,6 +3,8 @@ import { authApi } from '@/api/auth'
 import { tokenUtil } from '@/utils/token'
 import type { MenuNode, UserInfo } from '@/types/auth'
 import type { TenantOption } from '@/types/user'
+import type { MyPlan } from '@/types/plan'
+import { planApi } from '@/api/plan'
 
 interface AuthState {
   token: string
@@ -10,6 +12,7 @@ interface AuthState {
   userInfo: UserInfo | null
   menus: MenuNode[]
   tenantOptions: TenantOption[]
+  myPlan: MyPlan | null
 }
 
 export const useAuthStore = defineStore('auth', {
@@ -19,6 +22,7 @@ export const useAuthStore = defineStore('auth', {
     userInfo: null,
     menus: [],
     tenantOptions: [],
+    myPlan: null,
   }),
 
   getters: {
@@ -39,7 +43,15 @@ export const useAuthStore = defineStore('auth', {
     async loadProfile(): Promise<void> {
       this.userInfo = await authApi.userInfo()
       this.menus = await authApi.menus()
-      await this.loadTenantOptions()
+      await Promise.all([this.loadTenantOptions(), this.loadMyPlan()])
+    },
+
+    async loadMyPlan(): Promise<void> {
+      try {
+        this.myPlan = await planApi.myPlan()
+      } catch {
+        this.myPlan = null
+      }
     },
 
     async loadTenantOptions(): Promise<void> {
@@ -55,6 +67,7 @@ export const useAuthStore = defineStore('auth', {
       this.userInfo = null
       this.menus = []
       this.tenantOptions = []
+      this.myPlan = null
       await this.loadProfile()
     },
 
@@ -79,6 +92,7 @@ export const useAuthStore = defineStore('auth', {
         this.userInfo = null
         this.menus = []
         this.tenantOptions = []
+        this.myPlan = null
       }
     },
 
