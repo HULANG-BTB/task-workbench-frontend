@@ -17,8 +17,9 @@ const auth = useAuthStore()
 const canCreate = computed(() => auth.hasPermission('system:user:create'))
 const canUpdate = computed(() => auth.hasPermission('system:user:update'))
 const canResetPwd = computed(() => auth.hasPermission('system:user:resetPwd'))
+const canDelete = computed(() => auth.hasPermission('system:user:delete'))
 const canRowAction = computed(() =>
-  auth.hasAnyPermission('system:user:update', 'system:user:resetPwd'),
+  auth.hasAnyPermission('system:user:update', 'system:user:resetPwd', 'system:user:delete'),
 )
 
 const loading = ref(false)
@@ -125,8 +126,8 @@ async function save(): Promise<void> {
     ElMessage.warning('请填写姓名')
     return
   }
-  if (!editingId.value && (!form.username || !form.password)) {
-    ElMessage.warning('请填写账号与初始密码（至少 8 位）')
+  if (!editingId.value && !form.username) {
+    ElMessage.warning('请填写登录账号')
     return
   }
   saving.value = true
@@ -144,7 +145,7 @@ async function save(): Promise<void> {
     } else {
       await userApi.create({
         username: form.username!,
-        password: form.password!,
+        password: form.password || undefined,
         real_name: form.real_name,
         phone: form.phone || undefined,
         email: form.email || undefined,
@@ -179,6 +180,20 @@ async function resetPassword(row: UserItem): Promise<void> {
   }
   await userApi.resetPassword(row.id, password)
   ElMessage.success('密码已重置，请告知用户重新登录')
+}
+
+async function removeMember(row: UserItem): Promise<void> {
+  try {
+    await ElMessageBox.confirm(
+      `确认将「${row.username}」移出当前租户？账号本身保留，仍可属于其他租户。`,
+      '移除成员', { type: 'warning' },
+    )
+  } catch {
+    return
+  }
+  await userApi.remove(row.id)
+  ElMessage.success('成员已移除')
+  await load()
 }
 
 async function quickToggle(row: UserItem): Promise<void> {
@@ -221,7 +236,7 @@ async function quickToggle(row: UserItem): Promise<void> {
         <span class="mono total-hint">TOTAL {{ total }}</span>
       </template>
       <template v-if="canCreate" #toolbar>
-        <el-button type="primary" @click="openCreate">新增用户</el-button>
+        <el-button type="primary" @click="openCreate">新增成员</el-button>
       </template>
 
       <template #table="{ height }">
@@ -260,6 +275,7 @@ async function quickToggle(row: UserItem): Promise<void> {
               <el-button v-if="canUpdate" link :type="row.status === 'active' ? 'danger' : 'success'" @click="quickToggle(row)">
                 {{ row.status === 'active' ? '禁用' : '启用' }}
               </el-button>
+              <el-button v-if="canDelete" link type="danger" @click="removeMember(row)">移除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -280,12 +296,12 @@ async function quickToggle(row: UserItem): Promise<void> {
         </template>
     </TreeTableLayout>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑用户' : '新增用户'" width="540px">
+    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑成员' : '新增成员'" width="540px">
       <el-form label-position="top">
         <el-form-item v-if="!editingId" label="登录账号">
           <el-input v-model="form.username" maxlength="64" />
         </el-form-item>
-        <el-form-item v-if="!editingId" label="初始密码">
+        <el-form-item v-if="!editingId" label="初始密码（选填，留空表示邀请已有账号）">
           <el-input v-model="form.password" type="password" show-password maxlength="128" />
         </el-form-item>
         <el-form-item label="姓名">

@@ -2,8 +2,10 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import type { TenantOption } from '@/types/user'
 import { Lock, User } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
+import { authApi } from '@/api/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -14,16 +16,46 @@ const password = ref('')
 const tenantCode = ref('')
 const loading = ref(false)
 
+const tenantDialog = ref(false)
+const tenantOptions = ref<TenantOption[]>([])
+const selectedTenant = ref('')
+
+async function doLogin(code?: string): Promise<void> {
+  loading.value = true
+  try {
+    await auth.login(username.value, password.value, code)
+    tenantDialog.value = false
+    const redirect = route.query.redirect as string | undefined
+    await router.push(redirect && redirect.startsWith('/') ? redirect : '/dashboard')
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '登录失败')
+  } finally {
+    loading.value = false
+  }
+}
+
 async function submit(): Promise<void> {
   if (!username.value || !password.value) {
     ElMessage.warning('请输入账号和密码')
     return
   }
+  if (tenantCode.value) {
+    await doLogin(tenantCode.value)
+    return
+  }
+  // 租户编码留空：先探测该账号可登录的租户
   loading.value = true
   try {
-    await auth.login(username.value, password.value, tenantCode.value || undefined)
-    const redirect = route.query.redirect as string | undefined
-    await router.push(redirect && redirect.startsWith('/') ? redirect : '/dashboard')
+    const options = await authApi.tenantOptions(username.value, password.value)
+    if (options.length === 0) {
+      ElMessage.warning('该账号没有可登录的租户')
+    } else if (options.length === 1) {
+      await doLogin(options[0].tenant_code)
+    } else {
+      tenantOptions.value = options
+      selectedTenant.value = options[0].tenant_code
+      tenantDialog.value = true
+    }
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '登录失败')
   } finally {
@@ -77,7 +109,7 @@ function fillDemo(kind: 'platform' | 'admin' | 'member'): void {
           <el-form-item label="租户编码">
             <el-input
               v-model="tenantCode"
-              placeholder="选填；账号跨租户重名时必填"
+              placeholder="选填；留空自动列出可登录租户"
               size="large"
               autocomplete="organization"
             />
@@ -128,6 +160,19 @@ function fillDemo(kind: 'platform' | 'admin' | 'member'): void {
         </p>
       </div>
     </section>
+
+    <el-dialog v-model="tenantDialog" title="选择登录租户" width="420px" align-center>
+      <p class="tenant-hint">该账号同时属于多个租户，请选择本次登录的租户。</p>
+      <el-radio-group v-model="selectedTenant" class="tenant-list">
+        <el-radio v-for="item in tenantOptions" :key="item.tenant_id" :value="item.tenant_code">
+          {{ item.tenant_name }}（{{ item.tenant_code }}）
+        </el-radio>
+      </el-radio-group>
+      <template #footer>
+        <el-button @click="tenantDialog = false">取消</el-button>
+        <el-button type="primary" :loading="loading" @click="doLogin(selectedTenant)">进入工作台</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -173,6 +218,8 @@ function fillDemo(kind: 'platform' | 'admin' | 'member'): void {
   background: #f3f6f9; border: 1px solid var(--tw-line); color: var(--tw-ink);
 }
 .demo-row button:hover { border-color: var(--tw-accent); color: var(--tw-accent); }
+.tenant-hint { font-size: 13px; color: var(--tw-ink-soft); margin: 0 0 16px; }
+.tenant-list { display: flex; flex-direction: column; gap: 12px; }
 .oauth-note { font-size: 11px; color: #8a97a6; line-height: 1.6; margin-top: 20px; }
 @media (max-width: 900px) { .brand-pane { display: none; } }
 </style>

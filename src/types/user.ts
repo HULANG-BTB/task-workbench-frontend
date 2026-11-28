@@ -1,7 +1,14 @@
 import type { PageQuery } from './common'
 
+export interface TenantOption {
+  tenant_id: string
+  tenant_code: string
+  tenant_name: string
+}
+
 export interface UserItem {
   id: string
+  user_id: string
   tenant_id: string
   username: string
   real_name: string

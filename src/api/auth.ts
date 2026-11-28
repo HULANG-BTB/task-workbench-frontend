@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { api } from './request'
 import type { MenuNode, TokenResponse, UserInfo } from '@/types/auth'
+import type { TenantOption } from '@/types/user'
 import type { UserItem } from '@/types/user'
 
 export const authApi = {
@@ -16,6 +17,13 @@ export const authApi = {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     })
     return data
+  },
+
+  async tenantOptions(username: string, password: string): Promise<TenantOption[]> {
+    const result = await api.post<{ items: TenantOption[] }>('/auth/tenant-options', {
+      username, password, client_id: 'web',
+    })
+    return result.items
   },
 
   userInfo: (): Promise<UserInfo> => api.get<UserInfo>('/oauth/userinfo'),

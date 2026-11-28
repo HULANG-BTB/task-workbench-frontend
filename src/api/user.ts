@@ -15,4 +15,6 @@ export const userApi = {
 
   resetPassword: (id: string, password: string): Promise<void> =>
     api.post<void>(`/users/${id}/reset-password`, { password }),
+
+  remove: (id: string): Promise<void> => api.delete<void>(`/users/${id}`),
 }
