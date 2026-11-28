@@ -4,6 +4,7 @@ export interface TenantOption {
   tenant_id: string
   tenant_code: string
   tenant_name: string
+  is_current?: boolean
 }
 
 export interface UserItem {

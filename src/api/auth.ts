@@ -26,6 +26,25 @@ export const authApi = {
     return result.items
   },
 
+  /** 登录后可切换的租户：凭当前令牌查询，不再要求密码。 */
+  async myTenantOptions(): Promise<TenantOption[]> {
+    const result = await api.get<{ items: TenantOption[] }>('/auth/tenant-options')
+    return result.items
+  },
+
+  /** 切换租户需后端重新签发令牌：旧 access/refresh 令牌会被吊销。 */
+  async switchTenant(
+    tenantId: string,
+    accessToken: string,
+    refreshToken: string,
+  ): Promise<TokenResponse> {
+    return api.post<TokenResponse>('/auth/switch-tenant', {
+      tenant_id: tenantId,
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    })
+  },
+
   userInfo: (): Promise<UserInfo> => api.get<UserInfo>('/oauth/userinfo'),
   menus: (): Promise<MenuNode[]> => api.get<MenuNode[]>('/auth/menus'),
   me: (): Promise<UserItem> => api.get<UserItem>('/auth/me'),

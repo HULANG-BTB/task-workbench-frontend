@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
-import { ArrowDown, Expand, Fold } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowDown, Check, Expand, Fold, Switch } from '@element-plus/icons-vue'
 import SideMenuItem from '@/components/SideMenuItem.vue'
 import { useAuthStore } from '@/stores/auth'
 import { locateMenu } from '@/utils/menu'
@@ -11,6 +11,7 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
+const switching = ref(false)
 const menuRef = ref<{ open: (index: string) => void } | null>(null)
 
 /** 侧边导航完全由后端菜单（/auth/menus）驱动，递归渲染任意层级 */
@@ -41,6 +42,30 @@ watch(
 function handleSelect(index: string): void {
   if (!index.startsWith('/')) return
   if (index !== route.path) router.push(index)
+}
+
+async function handleTenantSwitch(tenantId: string): Promise<void> {
+  const option = auth.tenantOptions.find((item) => item.tenant_id === tenantId)
+  if (!option || option.is_current) return
+  try {
+    await ElMessageBox.confirm(
+      `切换到「${option.tenant_name}（${option.tenant_code}）」后，当前会话令牌将失效，菜单和权限会重新加载。`,
+      '切换租户',
+      { type: 'warning', confirmButtonText: '切换', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  switching.value = true
+  try {
+    await auth.switchTenant(tenantId)
+    ElMessage.success(`已切换至 ${option.tenant_name}`)
+    await router.replace('/dashboard/index')
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '切换租户失败')
+  } finally {
+    switching.value = false
+  }
 }
 
 async function handleLogout(): Promise<void> {
@@ -88,7 +113,31 @@ async function handleLogout(): Promise<void> {
           <span class="crumb">{{ currentTitle }}</span>
         </div>
         <div class="header-right">
-          <span class="tenant-tag mono">{{ auth.userInfo?.tenant_name || '—' }}</span>
+          <el-dropdown trigger="click" @command="handleTenantSwitch">
+            <span class="tenant-switch" title="切换租户">
+              <el-icon><Switch /></el-icon>
+              <span class="mono">{{ auth.userInfo?.tenant_name || '—' }}</span>
+              <el-icon><ArrowDown /></el-icon>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item
+                  v-for="item in auth.tenantOptions"
+                  :key="item.tenant_id"
+                  :command="item.tenant_id"
+                  :disabled="item.is_current || switching"
+                >
+                  <span class="tenant-option">
+                    <span>{{ item.tenant_name }}<em class="mono"> · {{ item.tenant_code }}</em></span>
+                    <el-icon v-if="item.is_current"><Check /></el-icon>
+                  </span>
+                </el-dropdown-item>
+                <el-dropdown-item v-if="auth.tenantOptions.length <= 1" disabled>
+                  当前账号仅属于一个租户
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <span class="scope-tag">{{ auth.userInfo?.data_scope || 'self' }}</span>
           <el-dropdown>
             <span class="user-trigger">
@@ -179,10 +228,17 @@ async function handleLogout(): Promise<void> {
 .header-left, .header-right { display: flex; align-items: center; gap: 12px; }
 .collapse-btn { color: var(--tw-ink); }
 .crumb { font-size: 14px; font-weight: 600; }
-.tenant-tag {
+.tenant-switch {
+  display: flex; align-items: center; gap: 6px; cursor: pointer;
   font-size: 11px; color: var(--tw-ink-soft);
   border: 1px solid var(--tw-line); padding: 3px 8px;
 }
+.tenant-switch:hover { border-color: var(--tw-accent); color: var(--tw-accent); }
+.tenant-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-width: 180px;
+}
+.tenant-option em { font-style: normal; font-size: 11px; color: var(--tw-ink-soft); }
 .scope-tag {
   font-size: 11px; color: var(--tw-accent);
   background: #eef3f8; padding: 3px 8px;

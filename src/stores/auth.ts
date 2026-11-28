@@ -2,12 +2,14 @@ import { defineStore } from 'pinia'
 import { authApi } from '@/api/auth'
 import { tokenUtil } from '@/utils/token'
 import type { MenuNode, UserInfo } from '@/types/auth'
+import type { TenantOption } from '@/types/user'
 
 interface AuthState {
   token: string
   refreshToken: string
   userInfo: UserInfo | null
   menus: MenuNode[]
+  tenantOptions: TenantOption[]
 }
 
 export const useAuthStore = defineStore('auth', {
@@ -16,6 +18,7 @@ export const useAuthStore = defineStore('auth', {
     refreshToken: tokenUtil.getRefresh(),
     userInfo: null,
     menus: [],
+    tenantOptions: [],
   }),
 
   getters: {
@@ -36,6 +39,23 @@ export const useAuthStore = defineStore('auth', {
     async loadProfile(): Promise<void> {
       this.userInfo = await authApi.userInfo()
       this.menus = await authApi.menus()
+      await this.loadTenantOptions()
+    },
+
+    async loadTenantOptions(): Promise<void> {
+      this.tenantOptions = await authApi.myTenantOptions()
+    },
+
+    /** 切换租户：令牌、用户信息、菜单与路由权限全部按目标租户重建。 */
+    async switchTenant(tenantId: string): Promise<void> {
+      const tokens = await authApi.switchTenant(tenantId, this.token, this.refreshToken)
+      tokenUtil.set(tokens.access_token, tokens.refresh_token)
+      this.token = tokens.access_token
+      this.refreshToken = tokens.refresh_token
+      this.userInfo = null
+      this.menus = []
+      this.tenantOptions = []
+      await this.loadProfile()
     },
 
     hasPermission(permission?: string): boolean {
@@ -58,6 +78,7 @@ export const useAuthStore = defineStore('auth', {
         this.refreshToken = ''
         this.userInfo = null
         this.menus = []
+        this.tenantOptions = []
       }
     },
 
@@ -67,6 +88,7 @@ export const useAuthStore = defineStore('auth', {
       this.refreshToken = ''
       this.userInfo = null
       this.menus = []
+      this.tenantOptions = []
     },
   },
 })
